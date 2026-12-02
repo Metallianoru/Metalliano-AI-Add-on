@@ -15,3 +15,9 @@ All notable changes to Metalliano AI Add-on are documented here.
 - Russian: current Blender interface language.
 - English: documentation available; interface translation planned.
 - Spanish: documentation available; interface translation planned.
+
+## Release packaging
+
+- GitHub Actions validates Python syntax and the add-on version.
+- A tag matching the add-on version (for example, `v0.5.43`) builds the installable ZIP and publishes a GitHub Release.
+- The release includes a SHA-256 checksum file.

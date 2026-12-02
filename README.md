@@ -31,17 +31,22 @@ The repository is prepared for an international project with English, Spanish an
 
 ## Installation
 
-### Manual installation (Windows)
+### Recommended: install the release package
 
-1. Download the repository using **Code → Download ZIP** and extract it.
-2. Copy the `metalliano_ai` folder into Blender's add-ons directory for the Blender version you use. For Blender 3.6 on Windows, the usual path is:
+1. Open the [Releases page](https://github.com/Metallianoru/Metalliano-AI-Add-on/releases).
+2. Download `Metalliano_AI_Add-on_vX.Y.Z.zip` from the latest release assets. Do not download the automatically generated **Source code** ZIP.
+3. In Blender, open **Edit → Preferences → Add-ons → Install from Disk…**.
+4. Select the downloaded add-on ZIP and enable **Metalliano AI**.
+5. Open the 3D Viewport sidebar with **N** and select the **Metalliano** tab.
+
+### Manual installation from source
+
+1. Download the repository source and extract it.
+2. Copy the `metalliano_ai` folder into Blender's user add-ons directory for the Blender version you use. For Blender 3.6 on Windows, the usual path is:
    `%APPDATA%\Blender Foundation\Blender\3.6\scripts\addons\`
-3. Restart Blender.
-4. Open **Edit → Preferences → Add-ons**, search for **Metalliano AI**, and enable it.
+3. Restart Blender and enable **Metalliano AI** in **Edit → Preferences → Add-ons**.
 
-On other operating systems or Blender versions, use the corresponding user scripts/add-ons directory.
-
-For a distributable add-on ZIP, archive the `metalliano_ai` folder itself so that `metalliano_ai/__init__.py` is at the ZIP root level. The repository ZIP is a source archive and is not the prebuilt add-on package.
+The release ZIP is assembled with the required `metalliano_ai` package folder at its root and can be installed directly through Blender's **Install from Disk…** command.
 
 ## Generator library
 

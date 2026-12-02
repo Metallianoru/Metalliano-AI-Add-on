@@ -1,0 +1,137 @@
+name: Build and release add-on
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Package Metalliano AI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Read version and validate source
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(python - <<'PY'
+          import ast
+          from pathlib import Path
+
+          source = Path("metalliano_ai/__init__.py").read_text(encoding="utf-8")
+          tree = ast.parse(source)
+          info = None
+          for node in tree.body:
+              if isinstance(node, ast.Assign) and any(
+                  isinstance(target, ast.Name) and target.id == "bl_info"
+                  for target in node.targets
+              ):
+                  info = ast.literal_eval(node.value)
+                  break
+          if not info or "version" not in info:
+              raise SystemExit("Could not read bl_info version")
+          print(".".join(str(part) for part in info["version"]))
+          PY
+          )"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building Metalliano AI $VERSION"
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+            if [[ "$TAG_VERSION" != "$VERSION" ]]; then
+              echo "Tag version $TAG_VERSION does not match add-on version $VERSION"
+              exit 1
+            fi
+          fi
+
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+
+          for path in (Path("metalliano_ai/__init__.py"),
+                       Path("metalliano_ai/drawing_export.py")):
+              source = path.read_text(encoding="utf-8")
+              ast.parse(source, filename=str(path))
+              compile(source, str(path), "exec")
+              print(f"Syntax OK: {path}")
+          for path in (Path("LICENSE"), Path("metalliano_ai/__init__.py"),
+                       Path("metalliano_ai/drawing_export.py")):
+              if not path.is_file():
+                  raise SystemExit(f"Required package file is missing: {path}")
+          PY
+
+      - name: Build installable ZIP and checksum
+        shell: bash
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          mkdir -p dist
+          python - "$VERSION" <<'PY'
+          import hashlib
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          version = sys.argv[1]
+          archive = Path("dist") / f"Metalliano_AI_Add-on_v{version}.zip"
+          files = [
+              Path("metalliano_ai/__init__.py"),
+              Path("metalliano_ai/drawing_export.py"),
+              Path("LICENSE"),
+          ]
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for path in files:
+                  if path.name == "LICENSE":
+                      arcname = "metalliano_ai/LICENSE"
+                  else:
+                      arcname = path.as_posix()
+                  zf.write(path, arcname)
+          with zipfile.ZipFile(archive) as zf:
+              names = set(zf.namelist())
+              required = {
+                  "metalliano_ai/__init__.py",
+                  "metalliano_ai/drawing_export.py",
+                  "metalliano_ai/LICENSE",
+              }
+              if not required.issubset(names):
+                  raise SystemExit(f"Invalid add-on archive: {sorted(names)}")
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          checksum = Path(str(archive) + ".sha256")
+          checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+          print(f"Package: {archive}")
+          print(f"SHA-256: {digest}")
+          PY
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: metalliano-ai-addon-v${{ steps.version.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" dist/Metalliano_AI_Add-on_v"$VERSION".zip dist/Metalliano_AI_Add-on_v"$VERSION".zip.sha256 \
+            --title "Metalliano AI Add-on v$VERSION" \
+            --generate-notes

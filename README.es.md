@@ -31,17 +31,22 @@ El repositorio está preparado para un proyecto internacional con documentación
 
 ## Instalación
 
-### Instalación manual (Windows)
+### Recomendado: paquete de la sección Releases
 
-1. Descarga el repositorio mediante **Code → Download ZIP** y extrae el archivo.
-2. Copia la carpeta `metalliano_ai` al directorio de complementos de la versión de Blender que utilizas. Para Blender 3.6 en Windows, la ruta habitual es:
+1. Abre la página de [Releases](https://github.com/Metallianoru/Metalliano-AI-Add-on/releases).
+2. Descarga el archivo `Metalliano_AI_Add-on_vX.Y.Z.zip` de la versión más reciente. No descargues los archivos **Source code** generados automáticamente por GitHub.
+3. En Blender, abre **Edit → Preferences → Add-ons → Install from Disk…**.
+4. Selecciona el ZIP del complemento y activa **Metalliano AI**.
+5. En la vista 3D, abre la barra lateral con **N** y selecciona la pestaña **Metalliano**.
+
+### Instalación manual desde el código fuente
+
+1. Descarga el código fuente del repositorio y extrae el archivo.
+2. Copia la carpeta `metalliano_ai` al directorio de complementos del usuario correspondiente a tu versión de Blender. Para Blender 3.6 en Windows, la ruta habitual es:
    `%APPDATA%\Blender Foundation\Blender\3.6\scripts\addons\`
-3. Reinicia Blender.
-4. Abre **Edit → Preferences → Add-ons**, busca **Metalliano AI** y activa el complemento.
+3. Reinicia Blender y activa **Metalliano AI** en **Edit → Preferences → Add-ons**.
 
-En otros sistemas operativos o versiones de Blender, utiliza el directorio de usuario correspondiente para scripts/addons.
-
-Para crear un ZIP distribuible del complemento, comprime la propia carpeta `metalliano_ai`, de modo que `metalliano_ai/__init__.py` quede en la raíz del ZIP. El ZIP del repositorio contiene el código fuente y no es el paquete de instalación ya preparado.
+El ZIP de Releases se genera con la estructura correcta: la carpeta `metalliano_ai` está en la raíz del archivo. Se puede instalar directamente mediante **Install from Disk…**.
 
 ## Biblioteca de generadores
 
