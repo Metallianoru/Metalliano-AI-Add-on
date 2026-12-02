@@ -663,7 +663,7 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
         layout.label(text=tr("AST-фильтр не является песочницей."))
 
 
-CLASSES = (
+CLASSES = (\n    METALLIANO_AddonPreferences,
     METALLIANO_OT_export_production_drawings,
     METALLIANO_OT_apply_table_parameters,
     METALLIANO_OT_refresh_scripts,
