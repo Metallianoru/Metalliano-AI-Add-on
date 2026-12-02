@@ -4,7 +4,7 @@
 
 Metalliano AI es un complemento de código abierto para Blender que permite localizar y ejecutar generadores de mobiliario en Python, controlar parámetros de ingeniería, generar una lista de materiales (BOM) y exportar planos de fabricación en formato SVG.
 
-> **Versión actual:** 0.5.43  
+> **Versión actual:** 0.5.44  
 > **Compatibilidad:** Blender 3.6.0 y posteriores (la compatibilidad con versiones posteriores debe verificarse).  
 > **Licencia:** GNU General Public License v3.0 o posterior.
 
@@ -27,7 +27,7 @@ El repositorio está preparado para un proyecto internacional con documentación
 - [Español](README.es.md)
 - [Русский](README.ru.md)
 
-**Importante:** la versión 0.5.43 todavía ofrece la interfaz de Blender en ruso. La localización de la interfaz al inglés y al español está prevista, pero aún no está implementada. La documentación traducida no significa que esos idiomas ya estén disponibles en la interfaz. Los identificadores internos de Python y las claves JSON se mantienen independientes del idioma.
+**Idiomas de la interfaz en 0.5.44:** Auto (sigue el idioma de Blender cuando está disponible), English, Español y Русский. El idioma se puede elegir en el panel Metalliano de la vista 3D o en las preferencias del complemento. Los identificadores internos de Python, los identificadores de propiedades de Blender y las claves JSON no se traducen.
 
 ## Instalación
 
