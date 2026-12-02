@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to Metalliano AI Add-on are documented here.
+
+## [0.5.43] - 2026-12-02
+
+- Published the current add-on source as a standalone repository.
+- Includes the engineering parameter panel and generator-library browser.
+- Includes BOM/specification display and SVG production drawing export.
+- Includes single and paired longitudinal rail controls.
+- Initial public repository structure and multilingual documentation scaffold.
+
+### Localization status
+
+- Russian: current Blender interface language.
+- English: documentation available; interface translation planned.
+- Spanish: documentation available; interface translation planned.
