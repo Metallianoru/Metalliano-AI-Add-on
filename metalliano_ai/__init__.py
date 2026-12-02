@@ -6,7 +6,7 @@
 bl_info = {
     "name": "Metalliano AI",
     "author": "Metalliano",
-    "version": (0, 5, 43),
+    "version": (0, 5, 44),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar > Metalliano",
     "description": "Browse and run reviewed procedural furniture scripts",
@@ -20,6 +20,36 @@ import os
 import traceback
 
 from bpy.props import StringProperty, EnumProperty, FloatProperty, BoolProperty
+from .localization import tr, LANGUAGE_ITEMS
+
+_ENUM_ITEMS_CACHE = {}
+
+def _language_changed(self, context):
+    if context and context.screen:
+        for area in context.screen.areas:
+            area.tag_redraw()
+
+class METALLIANO_AddonPreferences(bpy.types.AddonPreferences):
+    bl_idname = __package__
+    language: EnumProperty(
+        name="Interface language",
+        description="Choose the language used by the Metalliano interface",
+        items=LANGUAGE_ITEMS,
+        default="AUTO",
+        update=_language_changed,
+    )
+    def draw(self, context):
+        self.layout.prop(self, "language", text=tr("Interface language"))
+
+def _localized_enum_items(key, source_items):
+    def callback(self, context):
+        _ENUM_ITEMS_CACHE[key] = [
+            (identifier, tr(label), tr(description))
+            for identifier, label, description in source_items
+        ]
+        return _ENUM_ITEMS_CACHE[key]
+    return callback
+
 
 
 BLOCKED_NAMES = {
@@ -224,14 +254,14 @@ def params_from_scene(scene):
 
 def draw_engineering_controls(layout, scene):
     box = layout.box()
-    box.label(text="1. Габариты", icon="MOD_BUILD")
+    box.label(text=tr("1. Габариты"), icon="MOD_BUILD")
     col = box.column(align=True)
     for prop in ("metalliano_length_mm", "metalliano_width_mm",
                  "metalliano_height_mm", "metalliano_top_thickness_mm"):
-        col.prop(scene, prop)
+        col.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]))
 
     box = layout.box()
-    box.label(text="2. Металлический каркас", icon="MOD_SOLIDIFY")
+    box.label(text=tr("2. Металлический каркас"), icon="MOD_SOLIDIFY")
     col = box.column(align=True)
     for prop in ("metalliano_frame_profile_width_mm",
                  "metalliano_frame_profile_height_mm",
@@ -239,26 +269,26 @@ def draw_engineering_controls(layout, scene):
                  "metalliano_rail_profile_width_mm",
                  "metalliano_rail_profile_height_mm",
                  "metalliano_frame_inset_mm"):
-        col.prop(scene, prop)
+        col.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]))
 
     box = layout.box()
-    box.label(text="3. Продольные связи", icon="MOD_ARRAY")
+    box.label(text=tr("3. Продольные связи"), icon="MOD_ARRAY")
     col = box.column(align=True)
-    col.prop(scene, "metalliano_rail_layout", text="Расположение")
-    col.prop(scene, "metalliano_show_longitudinal_rails")
-    col.prop(scene, "metalliano_rail_configuration")
+    col.prop(scene, "metalliano_rail_layout", text=tr("Расположение"))
+    col.prop(scene, "metalliano_show_longitudinal_rails", text=tr("Продольные связи"))
+    col.prop(scene, "metalliano_rail_configuration", text=tr("Количество продольных связей"))
     if scene.metalliano_rail_configuration == "paired":
-        col.prop(scene, "metalliano_rail_pair_closing_mm")
+        col.prop(scene, "metalliano_rail_pair_closing_mm", text=tr("Сближение продольных связей, мм"))
     else:
-        col.prop(scene, "metalliano_rail_y_offset_mm")
-    col.prop(scene, "metalliano_rail_z_offset_mm")
+        col.prop(scene, "metalliano_rail_y_offset_mm", text=tr("Смещение связи по ширине, мм"))
+    col.prop(scene, "metalliano_rail_z_offset_mm", text=tr("Положение связи по высоте, мм"))
     if scene.metalliano_rail_layout == "centreline":
-        col.prop(scene, "metalliano_show_lower_cross_member")
+        col.prop(scene, "metalliano_show_lower_cross_member", text=tr("Нижняя поперечина"))
         if scene.metalliano_show_lower_cross_member:
-            col.prop(scene, "metalliano_lower_cross_member_offset_mm")
+            col.prop(scene, "metalliano_lower_cross_member_offset_mm", text=tr("Отступ нижней поперечины от низа, мм"))
 
     box = layout.box()
-    box.label(text="4. Соединения и крепёж", icon="CONSTRAINT")
+    box.label(text=tr("4. Соединения и крепёж"), icon="CONSTRAINT")
     col = box.column(align=True)
     for prop in ("metalliano_joint_plate_thickness_mm",
                  "metalliano_joint_plate_width_mm",
@@ -269,25 +299,25 @@ def draw_engineering_controls(layout, scene):
                  "metalliano_mount_plate_length_mm",
                  "metalliano_mount_plate_width_mm",
                  "metalliano_table_screw_head_diameter_mm"):
-        col.prop(scene, prop)
-    col.prop(scene, "metalliano_show_mounting_plates")
-    col.prop(scene, "metalliano_show_joint_fasteners")
-    col.prop(scene, "metalliano_show_table_screws")
+        col.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]))
+    col.prop(scene, "metalliano_show_mounting_plates", text=tr("Монтажные пластины"))
+    col.prop(scene, "metalliano_show_joint_fasteners", text=tr("Крепёж соединений"))
+    col.prop(scene, "metalliano_show_table_screws", text=tr("Крепёж столешницы"))
 
     box = layout.box()
-    box.label(text="5. Столешница и опоры", icon="MESH_CUBE")
+    box.label(text=tr("5. Столешница и опоры"), icon="MESH_CUBE")
     col = box.column(align=True)
     for prop in ("metalliano_top_edge_radius_mm",
                  "metalliano_foot_pad_diameter_mm",
                  "metalliano_foot_pad_height_mm"):
-        col.prop(scene, prop)
-    col.prop(scene, "metalliano_show_foot_pads")
+        col.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]))
+    col.prop(scene, "metalliano_show_foot_pads", text=tr("Регулируемые опоры"))
 
     box = layout.box()
-    box.label(text="6. Материалы и отделка", icon="MATERIAL")
+    box.label(text=tr("6. Материалы и отделка"), icon="MATERIAL")
     col = box.column(align=True)
-    col.prop(scene, "metalliano_metal_finish")
-    col.prop(scene, "metalliano_wood_finish")
+    col.prop(scene, "metalliano_metal_finish", text=tr("Отделка металла"))
+    col.prop(scene, "metalliano_wood_finish", text=tr("Отделка древесины"))
 
     layout.operator("metalliano.apply_table_parameters",
                     text="Применить / Перестроить", icon="FILE_REFRESH")
@@ -301,18 +331,18 @@ def draw_specification(layout, scene):
     except ValueError:
         return
     box = layout.box()
-    box.label(text="Техническая спецификация", icon="TEXT")
-    box.label(text="Создано объектов: %s" % spec.get("object_count", 0))
-    box.label(text="Профиль рамы: %.3f м" % spec.get("frame_profile_total_m", 0.0))
-    box.label(text="Продольные связи: %.3f м" % spec.get("rail_profile_total_m", 0.0))
-    box.label(text="Всего профильного проката: %.3f м" % spec.get("profile_total_m", 0.0))
-    box.label(text="Профильных деталей в ведомости: %s шт." % spec.get("profile_part_count", 0))
-    box.label(text="Объём сплошного профиля: %.5f м³" % spec.get("solid_profile_volume_m3", 0.0))
-    box.label(text="Площадь пластин: %.4f м²" % spec.get("plate_area_m2", 0.0))
-    box.label(text="Объём пластин по габаритам: %.5f м³" % spec.get("plate_volume_m3", 0.0))
-    box.label(text="Визуальные элементы крепежа: %s" % spec.get("fastener_visual_count", 0))
-    box.label(text="Регулируемые опоры: %s" % spec.get("foot_count", 0))
-    box.label(text="Объём столешницы: %.5f м³" % spec.get("timber_volume_m3", 0.0))
+    box.label(text=tr("Техническая спецификация"), icon="TEXT")
+    box.label(text=tr("Создано объектов: %s") % spec.get("object_count", 0))
+    box.label(text=tr("Профиль рамы: %.3f м") % spec.get("frame_profile_total_m", 0.0))
+    box.label(text=tr("Продольные связи: %.3f м") % spec.get("rail_profile_total_m", 0.0))
+    box.label(text=tr("Всего профильного проката: %.3f м") % spec.get("profile_total_m", 0.0))
+    box.label(text=tr("Профильных деталей в ведомости: %s шт.") % spec.get("profile_part_count", 0))
+    box.label(text=tr("Объём сплошного профиля: %.5f м³") % spec.get("solid_profile_volume_m3", 0.0))
+    box.label(text=tr("Площадь пластин: %.4f м²") % spec.get("plate_area_m2", 0.0))
+    box.label(text=tr("Объём пластин по габаритам: %.5f м³") % spec.get("plate_volume_m3", 0.0))
+    box.label(text=tr("Визуальные элементы крепежа: %s") % spec.get("fastener_visual_count", 0))
+    box.label(text=tr("Регулируемые опоры: %s") % spec.get("foot_count", 0))
+    box.label(text=tr("Объём столешницы: %.5f м³") % spec.get("timber_volume_m3", 0.0))
     category_labels = {
         "FRAME PART": "Профили рамы",
         "RAIL": "Продольные связи",
@@ -326,21 +356,21 @@ def draw_specification(layout, scene):
     }
     for category, count in spec.get("object_counts", {}).items():
         box.label(text="%s: %s шт." % (category_labels.get(category, "Прочие детали"), count))
-    box.label(text="Всего позиций: %s | единиц: %s" % (
+    box.label(text=tr("Всего позиций: %s | единиц: %s") % (
         spec.get("unique_part_count", len(spec.get("parts", []))),
         spec.get("part_count", len(spec.get("parts", [])))
     ))
-    box.prop(scene, "metalliano_show_spec_parts", text="Показать ведомость деталей", toggle=True)
+    box.prop(scene, "metalliano_show_spec_parts", text=tr("Показать ведомость деталей"), toggle=True)
     if scene.metalliano_show_spec_parts:
         parts_box = box.box()
         header = parts_box.row(align=True)
-        header.label(text="№ / Наименование")
-        header.label(text="Кол.")
-        header.label(text="Материал")
-        header.label(text="Размеры, мм")
+        header.label(text=tr("№ / Наименование"))
+        header.label(text=tr("Кол."))
+        header.label(text=tr("Материал"))
+        header.label(text=tr("Размеры, мм"))
         for item in spec.get("parts", []):
             row = parts_box.row(align=True)
-            display_name = item.get("name", "Деталь")
+            display_name = item.get("name", tr("Деталь"))
             if " | " in display_name and display_name.split(" | ", 1)[0].strip().upper() in (
                 "FRAME PART", "RAIL", "JOINT", "JOINT HARDWARE",
                 "TOP FIXING", "FOOT", "TOP", "HARDWARE"
@@ -364,8 +394,8 @@ def draw_specification(layout, scene):
                     item.get("start_cut_deg", 0.0),
                     item.get("end_cut_deg", 0.0)
                 ))
-    box.label(text="Габариты — по геометрии объекта; длины профиля — по проектной оси. Без припусков и карты раскроя.", icon="INFO")
-    box.operator("metalliano.export_production_drawings", text="Экспортировать комплект чертежей SVG", icon="EXPORT")
+    box.label(text=tr("Габариты — по геометрии объекта; длины профиля — по проектной оси. Без припусков и карты раскроя."), icon="INFO")
+    box.operator("metalliano.export_production_drawings", text=tr("Экспортировать комплект чертежей SVG"), icon="EXPORT")
 
 
 class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
@@ -394,7 +424,7 @@ class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
             scene.metalliano_last_status = "Чертежи созданы: %d файлов. Папка: %s" % (
                 len(created), bpy.path.abspath(self.directory)
             )
-            self.report({"INFO"}, "Создано файлов: %d" % len(created))
+            self.report({"INFO"}, tr("Создано файлов: %d") % len(created))
         except Exception as exc:
             details = traceback.format_exc()
             scene.metalliano_last_status = "Ошибка экспорта чертежей: %s" % str(exc)
@@ -430,7 +460,7 @@ def validate_script(source):
         tree = ast.parse(source)
     except SyntaxError as exc:
         raise MetallianoScriptCheckError(
-            "Синтаксическая ошибка: строка %s: %s" % (exc.lineno, exc.msg)
+            tr("Синтаксическая ошибка: строка %s: %s") % (exc.lineno, exc.msg)
         )
 
     for node in ast.walk(tree):
@@ -442,7 +472,7 @@ def validate_script(source):
                 names = [node.module.split(".")[0]]
             if any(name in BLOCKED_MODULES for name in names):
                 raise MetallianoScriptCheckError(
-                    "Запрещён импорт модуля: %s" % ", ".join(names)
+                    tr("Запрещён импорт модуля: %s") % ", ".join(names)
                 )
             raise MetallianoScriptCheckError(
                 "Импорты в сценариях отключены. Используйте доступные объекты bpy и math."
@@ -451,7 +481,7 @@ def validate_script(source):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id in BLOCKED_NAMES:
                 raise MetallianoScriptCheckError(
-                    "Запрещённый вызов: %s" % node.func.id
+                    tr("Запрещённый вызов: %s") % node.func.id
                 )
 
         if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
@@ -504,10 +534,10 @@ class METALLIANO_OT_check_script(bpy.types.Operator):
         try:
             source, path = read_script(context.scene.metalliano_script_path)
             validate_script(source)
-            self.report({"INFO"}, "Проверка пройдена: %s" % os.path.basename(path))
+            self.report({"INFO"}, tr("Проверка пройдена: %s") % os.path.basename(path))
             context.scene.metalliano_last_status = "Проверка пройдена. Перед запуском просмотрите код."
         except Exception as exc:
-            context.scene.metalliano_last_status = "Ошибка проверки: %s" % str(exc)
+            context.scene.metalliano_last_status = tr("Ошибка проверки: %s") % str(exc)
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
         return {"FINISHED"}
@@ -568,19 +598,19 @@ class METALLIANO_OT_run_script(bpy.types.Operator):
             try:
                 params = json.loads(context.scene.metalliano_params_json or "{}")
             except ValueError as exc:
-                raise ValueError("Параметры должны быть корректным JSON: %s" % str(exc))
+                raise ValueError(tr("Параметры должны быть корректным JSON: %s") % str(exc))
             if not isinstance(params, dict):
                 raise ValueError("Корневое значение параметров должно быть JSON-объектом.")
             result = builder(context, params)
             if isinstance(result, dict):
                 context.scene.metalliano_spec_json = json.dumps(result.get("specification", {}), ensure_ascii=False)
             context.scene.metalliano_last_status = (
-                "Выполнено: %s" % str(result if result is not None else "готово")
+                tr("Выполнено: %s") % str(result if result is not None else "готово")
             )
             self.report({"INFO"}, "Сценарий выполнен.")
         except Exception as exc:
             details = traceback.format_exc()
-            context.scene.metalliano_last_status = "Ошибка выполнения: %s" % str(exc)
+            context.scene.metalliano_last_status = tr("Ошибка выполнения: %s") % str(exc)
             print("[Metalliano AI] Script error:\n%s" % details)
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
@@ -599,11 +629,11 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
         layout = self.layout
         scene = context.scene
 
-        layout.label(text="Procedural Scene Builder", icon="MOD_BUILD")
-        layout.prop(scene, "metalliano_scripts_dir", text="Библиотека")
+        layout.label(text=tr("Procedural Scene Builder"), icon="MOD_BUILD")
+        layout.prop(scene, "metalliano_scripts_dir", text=tr("Библиотека"))
 
         row = layout.row(align=True)
-        row.prop(scene, "metalliano_script_choice", text="Генератор")
+        row.prop(scene, "metalliano_script_choice", text=tr("Генератор"))
         row.operator("metalliano.refresh_scripts", text="", icon="FILE_REFRESH")
 
         is_table_generator = scene.metalliano_script_path.lower().endswith(("industrial_dining_table_v03.py", "industrial_dining_table_v04.py"))
@@ -611,26 +641,26 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
             draw_engineering_controls(layout, scene)
             draw_specification(layout, scene)
             dev_box = layout.box()
-            dev_box.label(text="Разработчику", icon="PREFERENCES")
+            dev_box.label(text=tr("Разработчику"), icon="PREFERENCES")
             dev_box.prop(scene, "metalliano_script_path", text="Python")
             dev_box.prop(scene, "metalliano_params_json", text="JSON")
-            dev_box.operator("metalliano.check_script", icon="CHECKMARK")
+            dev_box.operator("metalliano.check_script", text=tr("Проверить сценарий"), icon="CHECKMARK")
         else:
-            layout.prop(scene, "metalliano_script_path", text="Путь к сценарию")
-            layout.prop(scene, "metalliano_params_json", text="Параметры JSON")
+            layout.prop(scene, "metalliano_script_path", text=tr("Путь к сценарию"))
+            layout.prop(scene, "metalliano_params_json", text=tr("Параметры JSON"))
             col = layout.column(align=True)
-            col.operator("metalliano.check_script", icon="CHECKMARK")
-            col.operator("metalliano.run_script", icon="PLAY")
+            col.operator("metalliano.check_script", text=tr("Проверить сценарий"), icon="CHECKMARK")
+            col.operator("metalliano.run_script", text=tr("Выполнить сценарий"), icon="PLAY")
 
         layout.separator()
-        layout.label(text="Статус:")
+        layout.label(text=tr("Статус:"))
         box = layout.box()
-        box.label(text=scene.metalliano_last_status or "Ожидание сценария")
+        box.label(text=scene.metalliano_last_status or tr("Ожидание сценария"))
 
         layout.separator()
-        layout.label(text="Безопасность", icon="ERROR")
-        layout.label(text="Запускайте только проверенный код.")
-        layout.label(text="AST-фильтр не является песочницей.")
+        layout.label(text=tr("Безопасность"), icon="ERROR")
+        layout.label(text=tr("Запускайте только проверенный код."))
+        layout.label(text=tr("AST-фильтр не является песочницей."))
 
 
 CLASSES = (
@@ -687,14 +717,14 @@ def register():
     for prop_name, definition in ENUM_DEFAULTS.items():
         name, default, items = definition
         setattr(bpy.types.Scene, prop_name, EnumProperty(
-            name=name, items=items, default=default
+            name=name, items=_localized_enum_items(prop_name, items), default=default
         ))
     for prop_name, definition in BOOL_DEFAULTS.items():
         name, default = definition
         setattr(bpy.types.Scene, prop_name, BoolProperty(name=name, default=default))
     bpy.types.Scene.metalliano_spec_json = StringProperty(default="")
     bpy.types.Scene.metalliano_show_spec_parts = BoolProperty(
-        name="Показать список деталей", default=False
+        name=tr("Показать список деталей"), default=False
     )
 
 
