@@ -132,6 +132,10 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" dist/Metalliano_AI_Add-on_v"$VERSION".zip dist/Metalliano_AI_Add-on_v"$VERSION".zip.sha256 \
-            --title "Metalliano AI Add-on v$VERSION" \
-            --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Metalliano_AI_Add-on_v"$VERSION".zip dist/Metalliano_AI_Add-on_v"$VERSION".zip.sha256 --clobber
+          else
+            gh release create "$TAG" dist/Metalliano_AI_Add-on_v"$VERSION".zip dist/Metalliano_AI_Add-on_v"$VERSION".zip.sha256 \
+              --title "Metalliano AI Add-on v$VERSION" \
+              --generate-notes
+          fi
