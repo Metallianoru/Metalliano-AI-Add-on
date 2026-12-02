@@ -93,6 +93,7 @@ jobs:
           files = [
               Path("metalliano_ai/__init__.py"),
               Path("metalliano_ai/drawing_export.py"),
+              Path("metalliano_ai/localization.py"),
               Path("LICENSE"),
           ]
           with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
