@@ -2,6 +2,15 @@
 
 All notable changes to Metalliano AI Add-on are documented here.
 
+## [0.5.44] - 2026-12-02
+
+- Added selectable interface languages: Auto, English, Español and Русский.
+- Auto follows Blender's active locale when Russian or Spanish is detected; English is the fallback.
+- Added English and Spanish translations for the engineering panel, BOM display, controls and common operator messages.
+- Added the language selector to the 3D Viewport Metalliano panel and add-on preferences.
+- Added `metalliano_ai/localization.py` to the installable release package.
+- Internal identifiers and JSON parameter keys remain unchanged.
+
 ## [0.5.43] - 2026-12-02
 
 - Published the current add-on source as a standalone repository.
