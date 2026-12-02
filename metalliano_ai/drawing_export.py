@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Metalliano
+# This file is part of Metalliano AI Add-on.
+# It is distributed under the GNU GPL v3.0 or later.
+
 # -*- coding: utf-8 -*-
 """Metalliano v0.5.36 A4 portrait ESKD drawing exporter for Blender 3.6."""
 import html

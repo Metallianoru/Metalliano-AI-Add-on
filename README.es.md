@@ -31,13 +31,17 @@ El repositorio está preparado para un proyecto internacional con documentación
 
 ## Instalación
 
-1. Descarga el repositorio en ZIP o un paquete de la sección Releases cuando esté disponible.
-2. En Blender, abre **Edit → Preferences → Add-ons**.
-3. Selecciona **Install from Disk…** y elige el ZIP del complemento.
-4. Activa **Metalliano AI**.
-5. En la vista 3D, abre la barra lateral con **N** y selecciona la pestaña **Metalliano**.
+### Instalación manual (Windows)
 
-Para crear manualmente el ZIP, la carpeta `metalliano_ai` debe estar en la raíz del archivo y contener `__init__.py` y `drawing_export.py`.
+1. Descarga el repositorio mediante **Code → Download ZIP** y extrae el archivo.
+2. Copia la carpeta `metalliano_ai` al directorio de complementos de la versión de Blender que utilizas. Para Blender 3.6 en Windows, la ruta habitual es:
+   `%APPDATA%\Blender Foundation\Blender\3.6\scripts\addons\`
+3. Reinicia Blender.
+4. Abre **Edit → Preferences → Add-ons**, busca **Metalliano AI** y activa el complemento.
+
+En otros sistemas operativos o versiones de Blender, utiliza el directorio de usuario correspondiente para scripts/addons.
+
+Para crear un ZIP distribuible del complemento, comprime la propia carpeta `metalliano_ai`, de modo que `metalliano_ai/__init__.py` quede en la raíz del ZIP. El ZIP del repositorio contiene el código fuente y no es el paquete de instalación ya preparado.
 
 ## Biblioteca de generadores
 
