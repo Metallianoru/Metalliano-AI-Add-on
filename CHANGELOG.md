@@ -2,6 +2,15 @@
 
 All notable changes to Metalliano AI Add-on are documented here.
 
+
+## [0.5.45] - 2026-12-03
+
+- Hardened Blender Scene-property registration by removing existing Metalliano properties before registering replacements.
+- Made property cleanup safe when registration or unregistration is repeated or partially completed.
+- Cleared dynamic enum item caches during unregistration to avoid stale references in Blender 3.6.
+- No generator geometry, BOM calculation or drawing-export behavior changed.
+
+
 ## [0.5.44] - 2026-12-02
 
 - Added selectable interface languages: Auto, English, Español and Русский.
