@@ -1,29 +1,21 @@
-# Localization
+# Interface localization
 
-The add-on is being prepared for three interface languages:
+Metalliano AI Add-on 0.5.44 provides four language modes:
 
-- `en` — English
-- `es` — Spanish
-- `ru` — Russian
+- **Auto** — follows Blender's active interface locale when it is Russian or Spanish; otherwise uses English.
+- **English**
+- **Español**
+- **Русский**
 
-## Current status
+The language selector is available in the Metalliano panel in the 3D Viewport and in the add-on preferences.
 
-In version 0.5.43, user-visible Blender interface strings are primarily Russian. English and Spanish interface translations are not yet implemented. This directory documents the intended localization area; it does not contain completed translation catalogs.
+## Implementation
 
-## Rules for future localization
+- Runtime translations are stored in `metalliano_ai/localization.py`.
+- Russian source strings remain stable translation keys for this release.
+- The language preference changes only Metalliano's visible interface; it does not change Blender's global language.
+- Python identifiers, Blender property identifiers, operator IDs and JSON keys remain language-independent.
+- Generator-provided content and external exception text may retain their original language.
+- SVG drawing title-block labels are currently kept in Russian; this release localizes the Blender add-on interface.
 
-1. Keep Python identifiers, Blender property identifiers, operator IDs and JSON keys language-independent.
-2. Translate only user-visible labels, descriptions, menu entries, status messages and documentation.
-3. Use Blender's supported translation registration mechanism and stable context/key pairs.
-4. Keep English as the source language for new translation entries.
-5. Do not silently change parameter semantics while translating labels.
-6. Verify all three languages in Blender before marking a release as fully localized.
-
-Suggested future layout:
-
-```text
-translations/
-  en.py
-  es.py
-  ru.py
-```
+When adding a visible UI string, add its English and Spanish translations to `_TRANSLATIONS` and wrap the source string with `tr(...)` where it is displayed. Keep formatting placeholders identical across all translations.
