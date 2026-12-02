@@ -6,7 +6,7 @@
 bl_info = {
     "name": "Metalliano AI",
     "author": "Metalliano",
-    "version": (0, 5, 44),
+    "version": (0, 5, 45),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar > Metalliano",
     "description": "Browse and run reviewed procedural furniture scripts",
@@ -43,12 +43,20 @@ class METALLIANO_AddonPreferences(bpy.types.AddonPreferences):
 
 def _localized_enum_items(key, source_items):
     def callback(self, context):
+        # Blender 3.6 requires dynamic enum strings to remain referenced.
+        # Keep the complete translated item list alive for this property.
         _ENUM_ITEMS_CACHE[key] = [
             (identifier, tr(label), tr(description))
             for identifier, label, description in source_items
         ]
         return _ENUM_ITEMS_CACHE[key]
     return callback
+
+
+def _remove_scene_property(prop_name):
+    """Remove a previously registered Metalliano Scene property safely."""
+    if hasattr(bpy.types.Scene, prop_name):
+        delattr(bpy.types.Scene, prop_name)
 
 
 
@@ -682,28 +690,33 @@ def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
 
+    _remove_scene_property("metalliano_scripts_dir")
     bpy.types.Scene.metalliano_scripts_dir = StringProperty(
         name="Scripts library",
         description="Local folder containing Metalliano Python generators",
         subtype="DIR_PATH",
         default="C:/Users/djbot/Documents/SEOprojects/Metalliano/Blender/scripts/furniture",
     )
+    _remove_scene_property("metalliano_script_choice")
     bpy.types.Scene.metalliano_script_choice = EnumProperty(
         name="Generator",
         description="Choose a generator from the local library",
         items=get_script_items,
         update=on_script_selected,
     )
+    _remove_scene_property("metalliano_script_path")
     bpy.types.Scene.metalliano_script_path = StringProperty(
         name="Python script",
         description="Path to the selected or manually chosen generator",
         subtype="FILE_PATH",
     )
+    _remove_scene_property("metalliano_params_json")
     bpy.types.Scene.metalliano_params_json = StringProperty(
         name="Parameters JSON",
         description="Parameters loaded from the matching JSON file",
         default='{"length_mm": 1800, "width_mm": 900, "height_mm": 750, "top_thickness_mm": 40, "tube_mm": 40}',
     )
+    _remove_scene_property("metalliano_last_status")
     bpy.types.Scene.metalliano_last_status = StringProperty(
         name="Last status",
         default="",
@@ -721,32 +734,45 @@ def register():
         ))
     for prop_name, definition in ENUM_DEFAULTS.items():
         name, default, items = definition
+        # Blender 3.6 may retain dynamic RNA enum properties during add-on
+        # reloads. Remove the old property before registering the new callback.
+        _remove_scene_property(prop_name)
         setattr(bpy.types.Scene, prop_name, EnumProperty(
             name=name, items=_localized_enum_items(prop_name, items), default=default
         ))
     for prop_name, definition in BOOL_DEFAULTS.items():
         name, default = definition
+        _remove_scene_property(prop_name)
         setattr(bpy.types.Scene, prop_name, BoolProperty(name=name, default=default))
+    _remove_scene_property("metalliano_spec_json")
     bpy.types.Scene.metalliano_spec_json = StringProperty(default="")
+    _remove_scene_property("metalliano_show_spec_parts")
     bpy.types.Scene.metalliano_show_spec_parts = BoolProperty(
         name=tr("Показать список деталей"), default=False
     )
 
 
 def unregister():
-    del bpy.types.Scene.metalliano_scripts_dir
-    del bpy.types.Scene.metalliano_script_choice
-    del bpy.types.Scene.metalliano_script_path
-    del bpy.types.Scene.metalliano_last_status
-    del bpy.types.Scene.metalliano_params_json
-    del bpy.types.Scene.metalliano_spec_json
-    del bpy.types.Scene.metalliano_show_spec_parts
+    fixed_properties = (
+        "metalliano_scripts_dir",
+        "metalliano_script_choice",
+        "metalliano_script_path",
+        "metalliano_last_status",
+        "metalliano_params_json",
+        "metalliano_spec_json",
+        "metalliano_show_spec_parts",
+    )
+    for prop_name in fixed_properties:
+        _remove_scene_property(prop_name)
     for prop_name in SCENE_FLOATS:
-        delattr(bpy.types.Scene, prop_name)
+        _remove_scene_property(prop_name)
     for prop_name in ENUM_DEFAULTS:
-        delattr(bpy.types.Scene, prop_name)
+        _remove_scene_property(prop_name)
     for prop_name in BOOL_DEFAULTS:
-        delattr(bpy.types.Scene, prop_name)
+        _remove_scene_property(prop_name)
+
+    _ENUM_ITEMS_CACHE.clear()
+    _SCRIPT_ITEMS.clear()
 
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)
