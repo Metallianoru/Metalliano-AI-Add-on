@@ -64,13 +64,15 @@ jobs:
           from pathlib import Path
 
           for path in (Path("metalliano_ai/__init__.py"),
-                       Path("metalliano_ai/drawing_export.py")):
+                       Path("metalliano_ai/drawing_export.py"),
+                       Path("metalliano_ai/localization.py")):
               source = path.read_text(encoding="utf-8")
               ast.parse(source, filename=str(path))
               compile(source, str(path), "exec")
               print(f"Syntax OK: {path}")
           for path in (Path("LICENSE"), Path("metalliano_ai/__init__.py"),
-                       Path("metalliano_ai/drawing_export.py")):
+                       Path("metalliano_ai/drawing_export.py"),
+                       Path("metalliano_ai/localization.py")):
               if not path.is_file():
                   raise SystemExit(f"Required package file is missing: {path}")
           PY
@@ -105,6 +107,7 @@ jobs:
               required = {
                   "metalliano_ai/__init__.py",
                   "metalliano_ai/drawing_export.py",
+                  "metalliano_ai/localization.py",
                   "metalliano_ai/LICENSE",
               }
               if not required.issubset(names):
