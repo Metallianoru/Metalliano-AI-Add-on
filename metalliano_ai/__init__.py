@@ -400,8 +400,8 @@ def draw_specification(layout, scene):
 
 class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
     bl_idname = "metalliano.export_production_drawings"
-    bl_label = "Экспортировать чертежи Metalliano"
-    bl_description = "Создать SVG-листы деталей и общий сборочный чертёж по текущей геометрии и BOM"
+    bl_label = tr("Экспортировать чертежи Metalliano")
+    bl_description = tr("Создать SVG-листы деталей и общий сборочный чертёж по текущей геометрии и BOM")
     directory: StringProperty(subtype="DIR_PATH")
 
     def invoke(self, context, event):
@@ -413,7 +413,7 @@ class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
     def execute(self, context):
         scene = context.scene
         if not scene.metalliano_spec_json:
-            self.report({"ERROR"}, tr("Сначала постройте модель и сформируйте техническую спецификацию."))
+            self.report({"ERROR"}, tr(tr("Сначала постройте модель и сформируйте техническую спецификацию.")))
             return {"CANCELLED"}
         try:
             from . import drawing_export
@@ -436,8 +436,8 @@ class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
 
 class METALLIANO_OT_apply_table_parameters(bpy.types.Operator):
     bl_idname = "metalliano.apply_table_parameters"
-    bl_label = "Применить параметры стола"
-    bl_description = "Перестроить стол с текущими значениями инженерной панели"
+    bl_label = tr("Применить параметры стола")
+    bl_description = tr("Перестроить стол с текущими значениями инженерной панели")
 
     def execute(self, context):
         scene = context.scene
@@ -475,7 +475,7 @@ def validate_script(source):
                     tr("Запрещён импорт модуля: %s") % ", ".join(names)
                 )
             raise MetallianoScriptCheckError(
-                tr("Импорты в сценариях отключены. Используйте доступные объекты bpy и math.")
+                tr(tr("Импорты в сценариях отключены. Используйте доступные объекты bpy и math."))
             )
 
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
@@ -486,7 +486,7 @@ def validate_script(source):
 
         if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
             raise MetallianoScriptCheckError(
-                tr("Доступ к dunder-атрибутам запрещён.")
+                tr(tr("Доступ к dunder-атрибутам запрещён."))
             )
 
     if not any(
@@ -495,7 +495,7 @@ def validate_script(source):
         for node in tree.body
     ):
         raise MetallianoScriptCheckError(
-            tr("Сценарий должен содержать функцию build(context, params).")
+            tr(tr("Сценарий должен содержать функцию build(context, params)."))
         )
 
     return True
@@ -511,8 +511,8 @@ def read_script(filepath):
 
 class METALLIANO_OT_refresh_scripts(bpy.types.Operator):
     bl_idname = "metalliano.refresh_scripts"
-    bl_label = "Обновить список"
-    bl_description = "Повторно просканировать локальную библиотеку сценариев"
+    bl_label = tr("Обновить список")
+    bl_description = tr("Повторно просканировать локальную библиотеку сценариев")
 
     def execute(self, context):
         items = get_script_items(self, context)
@@ -527,8 +527,8 @@ class METALLIANO_OT_refresh_scripts(bpy.types.Operator):
 
 class METALLIANO_OT_check_script(bpy.types.Operator):
     bl_idname = "metalliano.check_script"
-    bl_label = "Проверить сценарий"
-    bl_description = "Проверить синтаксис и базовые ограничения сценария"
+    bl_label = tr("Проверить сценарий")
+    bl_description = tr("Проверить синтаксис и базовые ограничения сценария")
 
     def execute(self, context):
         try:
@@ -545,8 +545,8 @@ class METALLIANO_OT_check_script(bpy.types.Operator):
 
 class METALLIANO_OT_run_script(bpy.types.Operator):
     bl_idname = "metalliano.run_script"
-    bl_label = "Выполнить сценарий"
-    bl_description = "Запустить проверенный Python-сценарий после подтверждения"
+    bl_label = tr("Выполнить сценарий")
+    bl_description = tr("Запустить проверенный Python-сценарий после подтверждения")
     bl_options = {"REGISTER", "UNDO"}
 
     filepath: StringProperty(subtype="FILE_PATH")
@@ -600,14 +600,14 @@ class METALLIANO_OT_run_script(bpy.types.Operator):
             except ValueError as exc:
                 raise ValueError(tr("Параметры должны быть корректным JSON: %s") % str(exc))
             if not isinstance(params, dict):
-                raise ValueError(tr("Корневое значение параметров должно быть JSON-объектом."))
+                raise ValueError(tr(tr("Корневое значение параметров должно быть JSON-объектом.")))
             result = builder(context, params)
             if isinstance(result, dict):
                 context.scene.metalliano_spec_json = json.dumps(result.get("specification", {}), ensure_ascii=False)
             context.scene.metalliano_last_status = (
                 tr("Выполнено: %s") % str(result if result is not None else "готово")
             )
-            self.report({"INFO"}, tr("Сценарий выполнен."))
+            self.report({"INFO"}, tr(tr("Сценарий выполнен.")))
         except Exception as exc:
             details = traceback.format_exc()
             context.scene.metalliano_last_status = tr("Ошибка выполнения: %s") % str(exc)
