@@ -652,6 +652,10 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
             col.operator("metalliano.check_script", text=tr("Проверить сценарий"), icon="CHECKMARK")
             col.operator("metalliano.run_script", text=tr("Выполнить сценарий"), icon="PLAY")
 
+        prefs = context.preferences.addons.get(__package__)
+        if prefs:
+            layout.prop(prefs.preferences, "language", text=tr("Interface language"))
+
         layout.separator()
         layout.label(text=tr("Статус:"))
         box = layout.box()
@@ -663,7 +667,8 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
         layout.label(text=tr("AST-фильтр не является песочницей."))
 
 
-CLASSES = (\n    METALLIANO_AddonPreferences,
+CLASSES = (
+    METALLIANO_AddonPreferences,
     METALLIANO_OT_export_production_drawings,
     METALLIANO_OT_apply_table_parameters,
     METALLIANO_OT_refresh_scripts,
