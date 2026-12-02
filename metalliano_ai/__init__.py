@@ -388,7 +388,7 @@ def draw_specification(layout, scene):
                 section = item.get("profile_section_mm", [])
                 section_text = " × ".join(str(value) for value in section)
                 detail = parts_box.row()
-                detail.label(text="    %s | профиль %s мм | длина реза: %.1f мм | торцы: %.0f° / %.0f°" % (
+                detail.label(text=tr("    %s | профиль %s мм | длина реза: %.1f мм | торцы: %.0f° / %.0f°") % (
                     item.get("profile_kind"), section_text,
                     item.get("cut_length_mm", 0.0),
                     item.get("start_cut_deg", 0.0),
@@ -413,7 +413,7 @@ class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
     def execute(self, context):
         scene = context.scene
         if not scene.metalliano_spec_json:
-            self.report({"ERROR"}, "Сначала постройте модель и сформируйте техническую спецификацию.")
+            self.report({"ERROR"}, tr("Сначала постройте модель и сформируйте техническую спецификацию."))
             return {"CANCELLED"}
         try:
             from . import drawing_export
@@ -421,13 +421,13 @@ class METALLIANO_OT_export_production_drawings(bpy.types.Operator):
             created = drawing_export.export_drawings(
                 context, specification, bpy.path.abspath(self.directory)
             )
-            scene.metalliano_last_status = "Чертежи созданы: %d файлов. Папка: %s" % (
+            scene.metalliano_last_status = tr("Чертежи созданы: %d файлов. Папка: %s") % (
                 len(created), bpy.path.abspath(self.directory)
             )
             self.report({"INFO"}, tr("Создано файлов: %d") % len(created))
         except Exception as exc:
             details = traceback.format_exc()
-            scene.metalliano_last_status = "Ошибка экспорта чертежей: %s" % str(exc)
+            scene.metalliano_last_status = tr("Ошибка экспорта чертежей: %s") % str(exc)
             print("[Metalliano Drawings] Export error:\\n%s" % details)
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
@@ -442,7 +442,7 @@ class METALLIANO_OT_apply_table_parameters(bpy.types.Operator):
     def execute(self, context):
         scene = context.scene
         if not scene.metalliano_script_path.lower().endswith(("industrial_dining_table_v03.py", "industrial_dining_table_v04.py")):
-            self.report({"ERROR"}, "Выберите industrial_dining_table_v03.py или industrial_dining_table_v04.py.")
+            self.report({"ERROR"}, tr("Выберите industrial_dining_table_v03.py или industrial_dining_table_v04.py."))
             return {"CANCELLED"}
         scene.metalliano_params_json = json.dumps(
             params_from_scene(scene), ensure_ascii=False, indent=2
@@ -475,7 +475,7 @@ def validate_script(source):
                     tr("Запрещён импорт модуля: %s") % ", ".join(names)
                 )
             raise MetallianoScriptCheckError(
-                "Импорты в сценариях отключены. Используйте доступные объекты bpy и math."
+                tr("Импорты в сценариях отключены. Используйте доступные объекты bpy и math.")
             )
 
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
@@ -486,7 +486,7 @@ def validate_script(source):
 
         if isinstance(node, ast.Attribute) and node.attr.startswith("__"):
             raise MetallianoScriptCheckError(
-                "Доступ к dunder-атрибутам запрещён."
+                tr("Доступ к dunder-атрибутам запрещён.")
             )
 
     if not any(
@@ -495,7 +495,7 @@ def validate_script(source):
         for node in tree.body
     ):
         raise MetallianoScriptCheckError(
-            "Сценарий должен содержать функцию build(context, params)."
+            tr("Сценарий должен содержать функцию build(context, params).")
         )
 
     return True
@@ -503,7 +503,7 @@ def validate_script(source):
 
 def read_script(filepath):
     if not filepath or not os.path.isfile(bpy.path.abspath(filepath)):
-        raise FileNotFoundError("Выберите существующий Python-файл.")
+        raise FileNotFoundError(tr("Выберите существующий Python-файл."))
     path = bpy.path.abspath(filepath)
     with open(path, "r", encoding="utf-8") as handle:
         return handle.read(), path
@@ -535,7 +535,7 @@ class METALLIANO_OT_check_script(bpy.types.Operator):
             source, path = read_script(context.scene.metalliano_script_path)
             validate_script(source)
             self.report({"INFO"}, tr("Проверка пройдена: %s") % os.path.basename(path))
-            context.scene.metalliano_last_status = "Проверка пройдена. Перед запуском просмотрите код."
+            context.scene.metalliano_last_status = tr("Проверка пройдена. Перед запуском просмотрите код.")
         except Exception as exc:
             context.scene.metalliano_last_status = tr("Ошибка проверки: %s") % str(exc)
             self.report({"ERROR"}, str(exc))
@@ -593,21 +593,21 @@ class METALLIANO_OT_run_script(bpy.types.Operator):
 
             builder = namespace.get("build")
             if not callable(builder):
-                raise RuntimeError("Функция build(context, params) не найдена.")
+                raise RuntimeError(tr("Функция build(context, params) не найдена."))
 
             try:
                 params = json.loads(context.scene.metalliano_params_json or "{}")
             except ValueError as exc:
                 raise ValueError(tr("Параметры должны быть корректным JSON: %s") % str(exc))
             if not isinstance(params, dict):
-                raise ValueError("Корневое значение параметров должно быть JSON-объектом.")
+                raise ValueError(tr("Корневое значение параметров должно быть JSON-объектом."))
             result = builder(context, params)
             if isinstance(result, dict):
                 context.scene.metalliano_spec_json = json.dumps(result.get("specification", {}), ensure_ascii=False)
             context.scene.metalliano_last_status = (
                 tr("Выполнено: %s") % str(result if result is not None else "готово")
             )
-            self.report({"INFO"}, "Сценарий выполнен.")
+            self.report({"INFO"}, tr("Сценарий выполнен."))
         except Exception as exc:
             details = traceback.format_exc()
             context.scene.metalliano_last_status = tr("Ошибка выполнения: %s") % str(exc)
