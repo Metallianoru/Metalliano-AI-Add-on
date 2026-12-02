@@ -4,7 +4,7 @@
 
 Metalliano AI is an open-source Blender add-on for discovering and running reviewed Python furniture generators, exposing engineering parameters in Blender, presenting a parts specification (BOM), and exporting production drawing sheets in SVG format.
 
-> **Current release:** 0.5.44  
+> **Current release:** 0.5.45  
 > **Blender compatibility:** 3.6.0 and later (compatibility beyond Blender 3.6 should be verified before relying on it in production).  
 > **License:** GNU General Public License v3.0 or later.
 
@@ -27,7 +27,7 @@ The repository is prepared for an international project with English, Spanish an
 - [Español](README.es.md)
 - [Русский](README.ru.md)
 
-**Interface languages in 0.5.44:** Auto (follows Blender's interface language when supported), English, Español and Русский. Choose the language in the Metalliano panel in the 3D Viewport or in the add-on preferences. Internal Python identifiers, Blender property IDs and JSON parameter keys remain language-independent.
+**Interface languages in 0.5.45:** Auto (follows Blender's interface language when supported), English, Español and Русский. Choose the language in the Metalliano panel in the 3D Viewport or in the add-on preferences. Internal Python identifiers, Blender property IDs and JSON parameter keys remain language-independent. Version 0.5.45 also hardens Scene-property cleanup and registration for Blender 3.6.
 
 ## Installation
 
