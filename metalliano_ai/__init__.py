@@ -733,12 +733,12 @@ def register():
             name=name, default=default, min=min_value, max=max_value, precision=0
         ))
     for prop_name, definition in ENUM_DEFAULTS.items():
-        name, default, items = definition
-        # Blender 3.6 may retain dynamic RNA enum properties during add-on
-        # reloads. Remove the old property before registering the new callback.
+        name, _default, items = definition
+        # Blender does not support string defaults for callback-based enums.
+        # The first item is the intended default in each enum definition.
         _remove_scene_property(prop_name)
         setattr(bpy.types.Scene, prop_name, EnumProperty(
-            name=name, items=_localized_enum_items(prop_name, items), default=default
+            name=name, items=_localized_enum_items(prop_name, items)
         ))
     for prop_name, definition in BOOL_DEFAULTS.items():
         name, default = definition
