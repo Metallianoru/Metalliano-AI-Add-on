@@ -66,6 +66,7 @@ The add-on does not currently bundle a complete furniture-generator library. Gen
 metalliano_ai/
   __init__.py
   drawing_export.py
+  localization.py
 docs/
   en/
   es/
