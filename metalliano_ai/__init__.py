@@ -320,7 +320,7 @@ def draw_engineering_controls(layout, scene):
     col.prop(scene, "metalliano_wood_finish", text=tr("Отделка древесины"))
 
     layout.operator("metalliano.apply_table_parameters",
-                    text="Применить / Перестроить", icon="FILE_REFRESH")
+                    text=tr("Применить / Перестроить"), icon="FILE_REFRESH")
 
 
 def draw_specification(layout, scene):
@@ -344,18 +344,18 @@ def draw_specification(layout, scene):
     box.label(text=tr("Регулируемые опоры: %s") % spec.get("foot_count", 0))
     box.label(text=tr("Объём столешницы: %.5f м³") % spec.get("timber_volume_m3", 0.0))
     category_labels = {
-        "FRAME PART": "Профили рамы",
-        "RAIL": "Продольные связи",
-        "JOINT": "Соединительные пластины",
-        "JOINT HARDWARE": "Крепёж соединений",
-        "TOP FIXING": "Крепления столешницы",
-        "FOOT": "Опоры",
-        "TOP": "Столешница",
-        "HARDWARE": "Фурнитура",
-        "OTHER": "Прочие детали",
+        "FRAME PART": tr("Профили рамы"),
+        "RAIL": tr("Продольные связи"),
+        "JOINT": tr("Соединительные пластины"),
+        "JOINT HARDWARE": tr("Крепёж соединений"),
+        "TOP FIXING": tr("Крепления столешницы"),
+        "FOOT": tr("Опоры"),
+        "TOP": tr("Столешница"),
+        "HARDWARE": tr("Фурнитура"),
+        "OTHER": tr("Прочие детали"),
     }
     for category, count in spec.get("object_counts", {}).items():
-        box.label(text="%s: %s шт." % (category_labels.get(category, "Прочие детали"), count))
+        box.label(text=tr("%s: %s шт.") % (category_labels.get(category, tr("Прочие детали")), count))
     box.label(text=tr("Всего позиций: %s | единиц: %s") % (
         spec.get("unique_part_count", len(spec.get("parts", []))),
         spec.get("part_count", len(spec.get("parts", [])))
