@@ -1163,7 +1163,7 @@ def _display_part_name(value):
     """Remove internal category and part-number prefixes from drawing display names."""
     name = str(value or "Деталь").strip()
     categories = {
-        "FRAME PART", "RAIL", "JOINT", "JOINT HARDWARE",
+        "FRAME PART", "FRAME PLATE", "RAIL", "JOINT", "JOINT HARDWARE",
         "TOP FIXING", "FOOT", "TOP", "HARDWARE",
     }
     if " | " in name and name.split(" | ", 1)[0].strip().upper() in categories:
@@ -1402,12 +1402,13 @@ def export_drawings(context, specification, output_dir):
 
     index_path = os.path.join(output_dir, "DRAWING_INDEX.csv")
     with open(index_path, "w", encoding="utf-8-sig", newline="") as handle:
-        handle.write("Drawing;Part name;Quantity;Material;File;Part number(s)\n")
+        handle.write(";".join(tr(label) for label in ("Чертёж", "Наименование детали", "Количество", "Материал", "Файл", "Обозначения деталей")) + "\n")
         for index, group in enumerate(unique_parts, 1):
             row, obj = group["row"], group["obj"]
             number = row.get("part_number") or ("P-%03d" % index)
-            display_name = _display_part_name(row.get("name") or obj.name)
-            filename = "%s_%s.svg" % (_safe_name(number), _safe_name(display_name)[:48])
+            raw_display_name = _display_part_name(row.get("name") or obj.name)
+            display_name = _localized_part_name(row.get("name") or obj.name)
+            filename = "%s_%s.svg" % (_safe_name(number), _safe_name(raw_display_name)[:48])
             part_numbers = ", ".join(group["part_numbers"]) or number
             values = ["M-" + str(number), display_name, group["quantity"],
                       _material_label(row.get("material")), filename, part_numbers]
