@@ -6,7 +6,7 @@
 bl_info = {
     "name": "Metalliano AI",
     "author": "Metalliano",
-    "version": (0, 5, 45),
+    "version": (0, 5, 46),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar > Metalliano",
     "description": "Browse and run reviewed procedural furniture scripts",
