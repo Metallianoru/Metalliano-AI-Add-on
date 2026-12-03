@@ -3,6 +3,13 @@
 All notable changes to Metalliano AI Add-on are documented here.
 
 
+## [0.5.46] - 2026-12-03
+
+- Localized SVG drawing title blocks, assembly drawing titles, scale labels and material labels using the selected add-on language.
+- Localized generated part names for the current industrial dining table generator in individual detail sheets.
+- Localized the drawing index CSV headers and material values.
+- Kept geometry, visibility calculations, BOM identifiers, drawing numbers and language-independent output filenames unchanged.
+
 ## [0.5.45] - 2026-12-03
 
 - Hardened Blender Scene-property registration by removing existing Metalliano properties before registering replacements.
