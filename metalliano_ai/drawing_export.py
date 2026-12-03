@@ -10,6 +10,8 @@ import math
 import os
 import re
 
+from .localization import tr
+
 
 PAGE_W = 210.0
 PAGE_H = 297.0
@@ -78,11 +80,11 @@ def _append_title_block(out, title, drawing_no, material="", scale_label="—",
         yy = y0 + row * 5.0
         out.append(_line(x0, yy, 85.0, yy, "stamp"))
     headers = [
-        (23.5, "Изм."),
-        (32.0, "Лист"),
-        (48.5, "№ докум."),
-        (67.5, "Подп."),
-        (80.0, "Дата"),
+        (23.5, tr("Изм.")),
+        (32.0, tr("Лист")),
+        (48.5, tr("№ докум.")),
+        (67.5, tr("Подп.")),
+        (80.0, tr("Дата")),
     ]
     # Keep change-table headings horizontal, centered in each 5 mm header cell.
     for cx, label in headers:
@@ -105,25 +107,25 @@ def _append_title_block(out, title, drawing_no, material="", scale_label="—",
     out.append(_line(155, 277, 155, 292, "stamp"))
 
     out.extend([
-        _svg_text(87, 240.5, "Обозначение документа", 1.6),
+        _svg_text(87, 240.5, tr("Обозначение документа"), 1.6),
         _svg_text(87, 249.5, drawing_no, 2.8, "bold"),
-        _svg_text(87, 256, "Наименование изделия / документа", 1.6),
+        _svg_text(87, 256, tr("Наименование изделия / документа"), 1.6),
         _svg_text(87, 269, title, 2.8, "bold"),
-        _svg_text(157, 255.5, "Лит.", 1.3),
-        _svg_text(167, 255.5, "Масса", 1.3),
-        _svg_text(182, 255.5, "Масштаб", 1.3),
+        _svg_text(157, 255.5, tr("Лит."), 1.3),
+        _svg_text(167, 255.5, tr("Масса"), 1.3),
+        _svg_text(182, 255.5, tr("Масштаб"), 1.3),
         _svg_text(182, 260.5, scale_label, 1.8, "bold"),
-        _svg_text(157, 270, "Лист", 1.4),
+        _svg_text(157, 270, tr("Лист"), 1.4),
         _svg_text(157, 275, sheet, 1.8, "bold"),
-        _svg_text(182, 270, "Листов", 1.4),
+        _svg_text(182, 270, tr("Листов"), 1.4),
         _svg_text(182, 275, sheets, 1.8, "bold"),
-        _svg_text(87, 281, "Обозначение материала", 1.5),
+        _svg_text(87, 281, tr("Обозначение материала"), 1.5),
         _svg_text(87, 289, material or "—", 2.0),
-        _svg_text(157, 281, "Организация", 1.5),
+        _svg_text(157, 281, tr("Организация"), 1.5),
         _svg_text(157, 289, "Metalliano", 1.9, "bold"),
     ])
     if quantity:
-        out.append(_svg_text(87, 274.5, "Количество: %s шт." % quantity, 1.8, "bold"))
+        out.append(_svg_text(87, 274.5, tr("Количество: %s шт.") % quantity, 1.8, "bold"))
 
 
 def _arrow_pair(out, x, y, direction, size=1.8):
@@ -1136,7 +1138,7 @@ def _draw_orthographic_group(out, objects_data, layout, scene,
                              projection_mode=projection_mode)
         _draw_view_dimensions(out, view, drawing)
     denominator = (1000.0 / scale) if scale > 0 else 0.0
-    return "М 1:%s" % _fmt(denominator)
+    return tr("М 1:%s") % _fmt(denominator)
 
 
 
@@ -1144,7 +1146,9 @@ def _draw_orthographic_group(out, objects_data, layout, scene,
 def _material_label(value):
     material = str(value or "").strip()
     if material.lower() in ("steel", "сталь"):
-        return "Сталь"
+        return tr("Сталь")
+    if material.lower() in ("wood", "древесина"):
+        return tr("Древесина")
     return material
 
 
@@ -1166,6 +1170,30 @@ def _display_part_name(value):
         name = name.split(" | ", 1)[1].strip()
     # Part numbers remain in the drawing designation and index, not in the title.
     name = re.sub(r"^P-\d+_", "", name, flags=re.IGNORECASE)
+    return name
+
+def _localized_part_name(value):
+    """Translate stable generator display-name prefixes without changing geometry IDs."""
+    name = _display_part_name(value)
+    translations = (
+        ("Solid timber slab", "Массивная деревянная столешница"),
+        ("Left upright", "Левая стойка"),
+        ("Right upright", "Правая стойка"),
+        ("Lower side cross-member", "Нижняя боковая поперечина"),
+        ("Side cross-member", "Боковая поперечина"),
+        ("Top cross-member", "Верхняя поперечина"),
+        ("Upper tabletop support", "Верхняя опорная пластина столешницы"),
+        ("Detachable longitudinal tube", "Съёмная продольная связь"),
+        ("Rail end plate", "Торцевая пластина продольной связи"),
+        ("Washer", "Шайба"),
+        ("Bolt head", "Головка болта"),
+        ("Side mounting plate", "Боковая монтажная пластина"),
+        ("Countersunk screw head", "Головка потайного самореза"),
+        ("Levelling pad", "Регулируемая опора"),
+    )
+    for source, translated in translations:
+        if name == source or name.startswith(source + " | "):
+            return tr(translated) + name[len(source):]
     return name
 
 
@@ -1236,7 +1264,8 @@ def export_drawings(context, specification, output_dir):
     for index, group in enumerate(unique_parts, 1):
         row, obj, data = group["row"], group["obj"], group["data"]
         number = row.get("part_number") or ("P-%03d" % index)
-        name = _display_part_name(row.get("name") or obj.name)
+        raw_name = _display_part_name(row.get("name") or obj.name)
+        name = _localized_part_name(row.get("name") or obj.name)
         drawing_no = "M-" + str(number)
         out = _document(name, drawing_no)
         object_names = group["object_names"]
@@ -1251,7 +1280,7 @@ def export_drawings(context, specification, output_dir):
         _append_title_block(out, name, drawing_no,
                             _material_label(row.get("material")), scale_label,
                             quantity=group["quantity"])
-        filename = "%s_%s.svg" % (_safe_name(number), _safe_name(name)[:48])
+        filename = "%s_%s.svg" % (_safe_name(number), _safe_name(raw_name)[:48])
         path = os.path.join(output_dir, filename)
         _write_svg(path, out)
         created.append(path)
@@ -1266,14 +1295,14 @@ def export_drawings(context, specification, output_dir):
         "SIDE": (116.0, 16.0, 82.0, 91.0),
         "TOP": (27.0, 122.0, 82.0, 91.0),
     }
-    out = _document("СБОРОЧНЫЙ ЧЕРТЁЖ — ОБЕДЕННЫЙ СТОЛ", "M-ASM-001")
+    out = _document(tr("СБОРОЧНЫЙ ЧЕРТЁЖ — ОБЕДЕННЫЙ СТОЛ"), "M-ASM-001")
     scale_label = _draw_orthographic_group(
         out, assembly_data, assembly_layout, context.scene,
         depsgraph, assembly_names, ray_distance, assembly_mode=True
     )
     _draw_view(out, assembly_data, "ISO", iso_box, None, None, context.scene,
                depsgraph, assembly_names, ray_distance, assembly_mode=True)
-    _append_title_block(out, "Стол обеденный. Сборочный чертёж",
+    _append_title_block(out, tr("Стол обеденный. Сборочный чертёж"),
                         "M-ASM-001", "", scale_label)
     assembly_path = os.path.join(output_dir, "M-ASM-001_assembly.svg")
     _write_svg(assembly_path, out)
@@ -1302,7 +1331,7 @@ def export_drawings(context, specification, output_dir):
     plate_numbers = [number for name, number in plate_callouts]
     if plate_callouts and len(set(plate_numbers)) != len(plate_numbers):
         raise ValueError("Боковые монтажные пластины имеют повторяющиеся индексы BOM.")
-    out = _document("СБОРОЧНЫЙ ЧЕРТЁЖ — ПОДСТОЛЬЕ", "M-ASM-002")
+    out = _document(tr("СБОРОЧНЫЙ ЧЕРТЁЖ — ПОДСТОЛЬЕ"), "M-ASM-002")
     _draw_view(
         out, underframe_data, "ISO", (27.0, 16.0, 171.0, 205.0),
         None, None, context.scene, depsgraph, underframe_names,
@@ -1310,8 +1339,8 @@ def export_drawings(context, specification, output_dir):
         iso_callouts=plate_callouts
     )
     _append_title_block(
-        out, "Подстолье. Сборочный чертёж", "M-ASM-002", "",
-        "Без масштаба", quantity=1
+        out, tr("Подстолье. Сборочный чертёж"), "M-ASM-002", "",
+        tr("Без масштаба"), quantity=1
     )
     underframe_path = os.path.join(output_dir, "M-ASM-002_underframe.svg")
     _write_svg(underframe_path, out)
@@ -1352,7 +1381,7 @@ def export_drawings(context, specification, output_dir):
     side_support_ray_distance = max(
         (vertex.length for vertex in side_support_vertices), default=1.0
     ) * 8.0 + 1.0
-    out = _document("СБОРОЧНЫЙ ЧЕРТЁЖ — БОКОВАЯ ОПОРА", "M-ASM-003")
+    out = _document(tr("СБОРОЧНЫЙ ЧЕРТЁЖ — БОКОВАЯ ОПОРА"), "M-ASM-003")
     side_scale_label = _draw_orthographic_group(
         out, side_support_data, assembly_layout, context.scene,
         depsgraph, side_support_names, side_support_ray_distance,
@@ -1364,7 +1393,7 @@ def export_drawings(context, specification, output_dir):
         assembly_mode=True
     )
     _append_title_block(
-        out, "Боковая опора. Сборочный чертёж", "M-ASM-003", "",
+        out, tr("Боковая опора. Сборочный чертёж"), "M-ASM-003", "",
         side_scale_label, quantity=2
     )
     side_support_path = os.path.join(output_dir, "M-ASM-003_side_support.svg")
