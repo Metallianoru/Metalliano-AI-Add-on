@@ -169,6 +169,24 @@ BOOL_DEFAULTS = {
 }
 
 
+WIZARD_STEP_IDS = (
+    "DIMENSIONS",
+    "FRAME",
+    "CONNECTIONS",
+    "TABLETOP",
+    "MATERIALS",
+    "REVIEW",
+)
+
+WIZARD_STEP_ITEMS = (
+    ("DIMENSIONS", "1. Габариты", "Размеры стола и толщина столешницы"),
+    ("FRAME", "2. Металлический каркас", "Профили и геометрия подстолья"),
+    ("CONNECTIONS", "3. Соединения и крепёж", "Связи, пластины и крепёж"),
+    ("TABLETOP", "4. Столешница и опоры", "Кромки, крепление столешницы и опоры"),
+    ("MATERIALS", "5. Материалы и отделка", "Материалы и варианты отделки"),
+    ("REVIEW", "6. Проверка и построение", "Проверка параметров, спецификация и построение"),
+)
+
 
 class MetallianoScriptCheckError(Exception):
     pass
@@ -329,6 +347,101 @@ def draw_engineering_controls(layout, scene):
 
     layout.operator("metalliano.apply_table_parameters",
                     text=tr("Применить / Перестроить"), icon="FILE_REFRESH")
+
+
+def _draw_scene_props(layout, scene, prop_names):
+    col = layout.column(align=True)
+    for prop in prop_names:
+        col.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]))
+
+
+def draw_wizard_controls(layout, scene):
+    step_ids = WIZARD_STEP_IDS
+    step = scene.metalliano_wizard_step
+    index = step_ids.index(step) if step in step_ids else 0
+
+    header = layout.row(align=True)
+    header.label(text=tr("Шаг %d из %d") % (index + 1, len(step_ids)), icon="MOD_BUILD")
+    header.prop(scene, "metalliano_wizard_step", text="")
+
+    nav = layout.row(align=True)
+    previous = nav.row(align=True)
+    previous.enabled = index > 0
+    previous.operator("metalliano.wizard_previous", text=tr("Назад"), icon="BACK")
+    following = nav.row(align=True)
+    following.enabled = index < len(step_ids) - 1
+    following.operator("metalliano.wizard_next", text=tr("Далее"), icon="FORWARD")
+
+    stage_box = layout.box()
+    stage_box.label(text=tr(WIZARD_STEP_ITEMS[index][1]), icon="PREFERENCES")
+    content = stage_box.column(align=True)
+
+    if step == "DIMENSIONS":
+        _draw_scene_props(content, scene, (
+            "metalliano_length_mm", "metalliano_width_mm",
+            "metalliano_height_mm", "metalliano_top_thickness_mm",
+        ))
+
+    elif step == "FRAME":
+        _draw_scene_props(content, scene, (
+            "metalliano_frame_profile_width_mm",
+            "metalliano_frame_profile_height_mm",
+            "metalliano_frame_side_inset_mm",
+            "metalliano_frame_inset_mm",
+        ))
+
+    elif step == "CONNECTIONS":
+        content.prop(scene, "metalliano_rail_layout", text=tr("Расположение"))
+        content.prop(scene, "metalliano_show_longitudinal_rails", text=tr("Продольные связи"))
+        content.prop(scene, "metalliano_rail_configuration", text=tr("Количество продольных связей"))
+        if scene.metalliano_rail_configuration == "paired":
+            content.prop(scene, "metalliano_rail_pair_closing_mm", text=tr("Сближение продольных связей, мм"))
+        else:
+            content.prop(scene, "metalliano_rail_y_offset_mm", text=tr("Смещение связи по ширине, мм"))
+        content.prop(scene, "metalliano_rail_z_offset_mm", text=tr("Положение связи по высоте, мм"))
+        if scene.metalliano_rail_layout == "centreline":
+            content.prop(scene, "metalliano_show_lower_cross_member", text=tr("Нижняя поперечина"))
+            if scene.metalliano_show_lower_cross_member:
+                content.prop(scene, "metalliano_lower_cross_member_offset_mm", text=tr("Отступ нижней поперечины от низа, мм"))
+        content.separator()
+        _draw_scene_props(content, scene, (
+            "metalliano_joint_plate_thickness_mm",
+            "metalliano_joint_plate_width_mm",
+            "metalliano_joint_plate_height_mm",
+            "metalliano_joint_bolt_diameter_mm",
+            "metalliano_joint_bolt_head_diameter_mm",
+            "metalliano_mount_plate_thickness_mm",
+            "metalliano_mount_plate_length_mm",
+            "metalliano_mount_plate_width_mm",
+        ))
+        content.prop(scene, "metalliano_show_mounting_plates", text=tr("Монтажные пластины"))
+        content.prop(scene, "metalliano_show_joint_fasteners", text=tr("Крепёж соединений"))
+
+    elif step == "TABLETOP":
+        _draw_scene_props(content, scene, (
+            "metalliano_top_edge_radius_mm",
+            "metalliano_table_screw_head_diameter_mm",
+            "metalliano_foot_pad_diameter_mm",
+            "metalliano_foot_pad_height_mm",
+        ))
+        content.prop(scene, "metalliano_show_table_screws", text=tr("Крепёж столешницы"))
+        content.prop(scene, "metalliano_show_foot_pads", text=tr("Регулируемые опоры"))
+
+    elif step == "MATERIALS":
+        content.prop(scene, "metalliano_metal_finish", text=tr("Отделка металла"))
+        content.prop(scene, "metalliano_wood_finish", text=tr("Отделка древесины"))
+
+    elif step == "REVIEW":
+        if scene.metalliano_spec_json:
+            draw_specification(content, scene)
+        else:
+            content.label(text=tr("После построения здесь появится техническая спецификация."), icon="INFO")
+        content.separator()
+        content.operator(
+            "metalliano.apply_table_parameters",
+            text=tr("Применить / Перестроить"),
+            icon="FILE_REFRESH",
+        )
 
 
 def draw_specification(layout, scene):
@@ -626,6 +739,32 @@ class METALLIANO_OT_run_script(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class METALLIANO_OT_wizard_previous(bpy.types.Operator):
+    bl_idname = "metalliano.wizard_previous"
+    bl_label = "Previous wizard step"
+
+    def execute(self, context):
+        scene = context.scene
+        index = WIZARD_STEP_IDS.index(scene.metalliano_wizard_step)
+        scene.metalliano_wizard_step = WIZARD_STEP_IDS[max(0, index - 1)]
+        if context.area:
+            context.area.tag_redraw()
+        return {"FINISHED"}
+
+
+class METALLIANO_OT_wizard_next(bpy.types.Operator):
+    bl_idname = "metalliano.wizard_next"
+    bl_label = "Next wizard step"
+
+    def execute(self, context):
+        scene = context.scene
+        index = WIZARD_STEP_IDS.index(scene.metalliano_wizard_step)
+        scene.metalliano_wizard_step = WIZARD_STEP_IDS[min(len(WIZARD_STEP_IDS) - 1, index + 1)]
+        if context.area:
+            context.area.tag_redraw()
+        return {"FINISHED"}
+
+
 class METALLIANO_PT_main_panel(bpy.types.Panel):
     bl_label = "Metalliano AI"
     bl_idname = "METALLIANO_PT_main_panel"
@@ -646,8 +785,7 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
 
         is_table_generator = scene.metalliano_script_path.lower().endswith(("industrial_dining_table_v03.py", "industrial_dining_table_v04.py"))
         if is_table_generator:
-            draw_engineering_controls(layout, scene)
-            draw_specification(layout, scene)
+            draw_wizard_controls(layout, scene)
             dev_box = layout.box()
             dev_box.label(text=tr("Разработчику"), icon="PREFERENCES")
             dev_box.prop(scene, "metalliano_script_path", text="Python")
@@ -679,6 +817,8 @@ CLASSES = (
     METALLIANO_AddonPreferences,
     METALLIANO_OT_export_production_drawings,
     METALLIANO_OT_apply_table_parameters,
+    METALLIANO_OT_wizard_previous,
+    METALLIANO_OT_wizard_next,
     METALLIANO_OT_refresh_scripts,
     METALLIANO_OT_check_script,
     METALLIANO_OT_run_script,
@@ -750,6 +890,11 @@ def register():
     bpy.types.Scene.metalliano_show_spec_parts = BoolProperty(
         name=tr("Показать список деталей"), default=False
     )
+    _remove_scene_property("metalliano_wizard_step")
+    bpy.types.Scene.metalliano_wizard_step = EnumProperty(
+        name="Wizard step",
+        items=_localized_enum_items("wizard_steps", WIZARD_STEP_ITEMS),
+    )
 
 
 def unregister():
@@ -761,6 +906,7 @@ def unregister():
         "metalliano_params_json",
         "metalliano_spec_json",
         "metalliano_show_spec_parts",
+        "metalliano_wizard_step",
     )
     for prop_name in fixed_properties:
         _remove_scene_property(prop_name)
