@@ -159,10 +159,48 @@ def build_group():
     switch.input_type = "GEOMETRY"
     switch.label = "Solid / hollow profile"
     switch.location = (800, 350)
-    links.new(gi.outputs["Полая модель"], switch.inputs["Switch"])
-    links.new(solid_cube.outputs["Mesh"], switch.inputs["False"])
-    links.new(join.outputs["Geometry"], switch.inputs["True"])
-    links.new(switch.outputs["Output"], go.inputs["Geometry"])
+    # GeometryNodeSwitch in Blender 3.6 exposes sockets for every data type.
+    # Name-based lookup (inputs["False"], outputs["Output"], etc.) can select
+    # a disabled socket belonging to another data type. Select only enabled
+    # sockets for the currently configured GEOMETRY switch.
+    def active_socket(sockets, name):
+        matches = [socket for socket in sockets
+                   if socket.name == name and socket.enabled]
+        if len(matches) != 1:
+            raise RuntimeError(
+                "Expected exactly one enabled {!r} socket; found {}: {}".format(
+                    name, len(matches),
+                    [(s.name, s.identifier, s.enabled) for s in sockets]
+                )
+            )
+        return matches[0]
+
+    switch_control = active_socket(switch.inputs, "Switch")
+    switch_false = active_socket(switch.inputs, "False")
+    switch_true = active_socket(switch.inputs, "True")
+    switch_output = active_socket(switch.outputs, "Output")
+
+    links.new(gi.outputs["Полая модель"], switch_control)
+    links.new(solid_cube.outputs["Mesh"], switch_false)
+    links.new(join.outputs["Geometry"], switch_true)
+    links.new(switch_output, go.inputs["Geometry"])
+
+    # Fail immediately if Blender did not create the intended live graph.
+    required_sockets = (
+        switch_control, switch_false, switch_true,
+        switch_output, go.inputs["Geometry"],
+    )
+    unlinked = [
+        (socket.name, socket.identifier)
+        for socket in required_sockets if not socket.is_linked
+    ]
+    if unlinked:
+        raise RuntimeError("Experiment 004 graph has unlinked required sockets: {}".format(unlinked))
+
+    print("GN Lab 004 switch connections:",
+          [(link.from_node.name, link.from_socket.identifier,
+            link.to_node.name, link.to_socket.identifier)
+           for link in links if link.to_node == switch or link.from_node == switch])
     return g
 
 
