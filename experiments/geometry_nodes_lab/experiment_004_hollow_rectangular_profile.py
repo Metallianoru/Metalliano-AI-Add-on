@@ -56,6 +56,8 @@ def build_group():
         socket.default_value = default
         socket.min_value = lo
         socket.max_value = hi
+    hollow_socket = g.inputs.new("NodeSocketBool", "Полая модель")
+    hollow_socket.default_value = False
     g.outputs.new("NodeSocketGeometry", "Geometry")
 
     n, links = g.nodes, g.links
@@ -74,9 +76,6 @@ def build_group():
     outer_h = mm(gi.outputs["Outer Height (mm)"], 0)
     wall = mm(gi.outputs["Wall Thickness (mm)"], -250)
 
-    inner_w = math_node(n, "SUBTRACT", "Inner width", (-650, 200))
-    links.new(outer_w, inner_w.inputs[0])
-    links.new(wall, inner_w.inputs[1])
     two_wall = math_node(n, "MULTIPLY", "Two wall thicknesses", (-650, -100), 2.0)
     links.new(wall, two_wall.inputs[0])
     inner_h = math_node(n, "SUBTRACT", "Clear inner height", (-400, -150))
@@ -144,7 +143,23 @@ def build_group():
     join.location = (800, 0)
     for node in (top, bottom, left, right):
         links.new(node.outputs["Geometry"], join.inputs["Geometry"])
-    links.new(join.outputs["Geometry"], go.inputs["Geometry"])
+    # Lightweight default: one solid outer envelope with the same dimensions.
+    solid_size = combine(n, "Solid profile size", (350, 650))
+    links.new(length, solid_size.inputs["X"])
+    links.new(outer_w, solid_size.inputs["Y"])
+    links.new(outer_h, solid_size.inputs["Z"])
+    solid_cube = cube(n, "Lightweight solid profile", (600, 650))
+    links.new(solid_size.outputs["Vector"], solid_cube.inputs["Size"])
+
+    # Optional detailed mode: four separate walls forming a hollow section.
+    switch = n.new("GeometryNodeSwitch")
+    switch.input_type = "GEOMETRY"
+    switch.label = "Solid / hollow profile"
+    switch.location = (800, 350)
+    links.new(gi.outputs["Полая модель"], switch.inputs["Switch"])
+    links.new(solid_cube.outputs["Mesh"], switch.inputs["False"])
+    links.new(join.outputs["Geometry"], switch.inputs["True"])
+    links.new(switch.outputs["Output"], go.inputs["Geometry"])
     return g
 
 
