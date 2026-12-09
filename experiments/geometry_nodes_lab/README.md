@@ -18,7 +18,7 @@ Explore Blender 3.6 Geometry Nodes as a procedural geometry engine for Metallian
 - **Experiment 002 — Adjustable middle cross-member:** passed. The fifth parameter moves only the middle cross-member; the viewport updates continuously while dragging the slider. See [EXPERIMENT_002_README.md](EXPERIMENT_002_README.md).
 - **Experiment 003 — Two adjustable cross-members:** Blender runtime test passed for independent movement of the middle and upper members. See [EXPERIMENT_003_README.md](EXPERIMENT_003_README.md). The middle and upper cross-members have independent height inputs while the lower member remains fixed. See [EXPERIMENT_003_README.md](EXPERIMENT_003_README.md).
 
-- **Experiment 004 — Hollow rectangular profile:** prototype committed; Blender runtime test pending. A four-wall open-ended profile with independent length, outer width, outer height, and wall thickness controls. See [EXPERIMENT_004_README.md](EXPERIMENT_004_README.md).
+- **Experiment 004 — Parametric rectangular profile:** prototype committed; Blender runtime test pending. Defaults to a lightweight solid envelope; the `Полая модель` checkbox switches to a four-wall open-ended hollow section. Length, outer width, outer height, and wall thickness remain independently adjustable. See [EXPERIMENT_004_README.md](EXPERIMENT_004_README.md).
 
 ## Experiment 001: dining-table side frame
 
