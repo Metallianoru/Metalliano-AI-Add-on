@@ -38,5 +38,11 @@ Open `experiment_004_hollow_rectangular_profile.py` in Blender 3.6 Text Editor a
 7. Changing profile length changes only the length in both modes.
 8. The checkbox and numeric inputs update interactively in the modifier.
 
+## Blender runtime verification
+
+**Status: passed in Blender 3.6.** The user confirmed that the script builds the geometry correctly; the `Полая модель` checkbox switches between solid and hollow modes; all four numeric inputs (length, outer width, outer height, wall thickness) rebuild the geometry as intended; and increasing wall thickness changes the inner opening while preserving the outside dimensions.
+
+During testing, the Geometry Switch connections were corrected to select the enabled sockets for the `GEOMETRY` data type. The script now validates the required switch and group-output links and prints the resulting connections. The verified script is `experiment_004_hollow_rectangular_profile.py`.
+
 ## Deliberately deferred
 No mitres, end caps, weld gaps, joining details, structural analysis, BOM extraction, drawings, material assignment, or production add-on integration.
