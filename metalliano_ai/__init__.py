@@ -8,7 +8,7 @@ bl_info = {
     "author": "Metalliano",
     "version": (0, 7, 0),
     "blender": (3, 6, 0),
-    "location": "View3D > Sidebar > Metalliano",
+    "location": "Separate Blender window > View3D Sidebar > Studio",
     "description": "Browse and run reviewed procedural furniture scripts",
     "category": "3D View",
 }
