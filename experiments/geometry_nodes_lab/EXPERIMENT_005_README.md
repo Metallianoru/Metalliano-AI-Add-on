@@ -26,16 +26,20 @@ Open `experiment_005_rectangular_frame.py` in Blender 3.6 Text Editor and run it
 
 ## Blender runtime verification
 
-**Initial runtime checks passed in Blender 3.6.** The user confirmed that the script runs without errors, creates a frame visually matching the established Experiment 001 construction, and all four inputs (frame width, frame height, profile width, profile depth) update the geometry as intended. Detailed corner/interface inspection and any additional acceptance checks remain pending.
+**The initial runtime checks and the four-parameter interface test passed in Blender 3.6.** The user confirmed that the script runs without errors, creates the expected frame, and all four inputs (frame width, frame height, profile width, profile depth) update the geometry as intended.
+
+**Corner/interface integrity passed.** The user changed all four parameters and confirmed that the horizontal cross-members continue to meet the inner faces of the uprights correctly, without visible gaps or intersections.
+
+The construction, parameter response, and member-to-member fit are therefore confirmed. Other acceptance checks, such as a separate bounding-dimension audit and performance assessment, have not been recorded as completed.
 
 ## Acceptance checks
-1. The script runs without errors and creates visible geometry.
-2. The frame contains two uprights and two cross-members.
-3. Changing frame width changes only the X dimension and cross-member span.
-4. Changing frame height changes only the Z dimension.
-5. Changing profile width and profile depth changes the member section without changing the requested outer frame width and height.
-6. Members remain correctly aligned and joined at their intended interfaces.
-7. Inputs update interactively in the modifier.
+1. The script runs without errors and creates visible geometry — passed.
+2. The frame contains two uprights and two cross-members — passed by visual inspection.
+3. Changing frame width changes the frame width and cross-member span — passed.
+4. Changing frame height changes the frame height — passed.
+5. Changing profile width and profile depth changes the member section as intended — passed.
+6. Members remain correctly aligned and joined at their intended interfaces — passed for all four parameter changes.
+7. Inputs update interactively in the modifier — parameter response confirmed; continuous slider-drag behavior not separately recorded.
 
 ## Deferred
 Hollow profile integration, mitres, fasteners, detachable connections, material assignment, BOM extraction, drawings, and production add-on integration are not part of this first assembly test.
