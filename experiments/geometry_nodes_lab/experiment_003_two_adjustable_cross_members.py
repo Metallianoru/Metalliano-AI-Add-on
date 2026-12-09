@@ -147,6 +147,6 @@ def main():
         selected.select_set(False)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    print("Metalliano GN Lab 002 ready. Edit the six inputs in the Geometry Nodes modifier.")
+    print("Metalliano GN Lab 003 ready. Edit the six inputs in the Geometry Nodes modifier.")
 
 main()
