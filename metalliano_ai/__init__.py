@@ -626,6 +626,117 @@ class METALLIANO_OT_run_script(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class METALLIANO_OT_open_studio_window(bpy.types.Operator):
+    bl_idname = "metalliano.open_studio_window"
+    bl_label = "Open Metalliano Studio"
+    bl_description = "Open a separate Blender window for Metalliano Studio"
+
+    def execute(self, context):
+        current_window = context.window
+        result = bpy.ops.wm.window_new()
+        if "CANCELLED" in result:
+            self.report({"ERROR"}, tr("Не удалось открыть отдельное окно Blender."))
+            return {"CANCELLED"}
+        for window in context.window_manager.windows:
+            if window == current_window:
+                continue
+            for area in window.screen.areas:
+                if area.type == "VIEW_3D":
+                    area.spaces.active.show_region_ui = True
+                    area.tag_redraw()
+                    break
+        return {"FINISHED"}
+
+
+class METALLIANO_PT_studio_panel(bpy.types.Panel):
+    bl_label = "Metalliano Studio"
+    bl_idname = "METALLIANO_PT_studio_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Studio"
+
+    @classmethod
+    def poll(cls, context):
+        return bool(context.scene and context.scene.metalliano_script_path.lower().endswith(
+            ("industrial_dining_table_v03.py", "industrial_dining_table_v04.py")
+        ))
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+
+        header = layout.box()
+        header.label(text="METALLIANO", icon="MOD_BUILD")
+        header.label(text="STUDIO  /  TABLE CONFIGURATOR")
+        header.label(text=tr("Изменения параметров применяются после перестроения модели."))
+
+        groups = (
+            (tr("Габариты"), "DRIVER", (
+                "metalliano_length_mm", "metalliano_width_mm",
+                "metalliano_height_mm", "metalliano_top_thickness_mm"
+            )),
+            (tr("Металлический каркас"), "MOD_SOLIDIFY", (
+                "metalliano_frame_profile_width_mm", "metalliano_frame_profile_height_mm",
+                "metalliano_frame_side_inset_mm", "metalliano_frame_inset_mm"
+            )),
+        )
+        for title, icon, props in groups:
+            box = layout.box()
+            box.label(text=title, icon=icon)
+            for prop in props:
+                box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+
+        box = layout.box()
+        box.label(text=tr("Продольные связи"), icon="MOD_ARRAY")
+        box.prop(scene, "metalliano_show_longitudinal_rails", text=tr("Продольные связи"), toggle=True)
+        if scene.metalliano_show_longitudinal_rails:
+            box.prop(scene, "metalliano_rail_layout", text=tr("Расположение"))
+            box.prop(scene, "metalliano_rail_configuration", text=tr("Количество"))
+            for prop in ("metalliano_rail_profile_width_mm", "metalliano_rail_profile_height_mm"):
+                box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+            if scene.metalliano_rail_configuration == "paired":
+                box.prop(scene, "metalliano_rail_pair_closing_mm", text=tr("Сближение, мм"), slider=True)
+            else:
+                box.prop(scene, "metalliano_rail_y_offset_mm", text=tr("Смещение по ширине, мм"), slider=True)
+            box.prop(scene, "metalliano_rail_z_offset_mm", text=tr("Положение по высоте, мм"), slider=True)
+            if scene.metalliano_rail_layout == "centreline":
+                box.prop(scene, "metalliano_show_lower_cross_member", text=tr("Нижняя поперечина"), toggle=True)
+                if scene.metalliano_show_lower_cross_member:
+                    box.prop(scene, "metalliano_lower_cross_member_offset_mm", text=tr("Отступ снизу, мм"), slider=True)
+
+        box = layout.box()
+        box.label(text=tr("Соединения и крепёж"), icon="CONSTRAINT")
+        for prop in (
+            "metalliano_joint_plate_thickness_mm", "metalliano_joint_plate_width_mm",
+            "metalliano_joint_plate_height_mm", "metalliano_joint_bolt_diameter_mm",
+            "metalliano_joint_bolt_head_diameter_mm", "metalliano_mount_plate_thickness_mm",
+            "metalliano_mount_plate_length_mm", "metalliano_mount_plate_width_mm",
+            "metalliano_table_screw_head_diameter_mm"
+        ):
+            box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+        for prop, label in (
+            ("metalliano_show_mounting_plates", "Монтажные пластины"),
+            ("metalliano_show_joint_fasteners", "Крепёж соединений"),
+            ("metalliano_show_table_screws", "Крепёж столешницы")
+        ):
+            box.prop(scene, prop, text=tr(label), toggle=True)
+
+        box = layout.box()
+        box.label(text=tr("Столешница и опоры"), icon="MESH_CUBE")
+        for prop in ("metalliano_top_edge_radius_mm", "metalliano_foot_pad_diameter_mm", "metalliano_foot_pad_height_mm"):
+            box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+        box.prop(scene, "metalliano_show_foot_pads", text=tr("Регулируемые опоры"), toggle=True)
+
+        box = layout.box()
+        box.label(text=tr("Материалы и отделка"), icon="MATERIAL")
+        box.prop(scene, "metalliano_metal_finish", text=tr("Отделка металла"))
+        box.prop(scene, "metalliano_wood_finish", text=tr("Отделка древесины"))
+
+        layout.separator()
+        layout.operator("metalliano.apply_table_parameters", text=tr("Применить / Перестроить"), icon="FILE_REFRESH")
+        draw_specification(layout, scene)
+
+
 class METALLIANO_PT_main_panel(bpy.types.Panel):
     bl_label = "Metalliano AI"
     bl_idname = "METALLIANO_PT_main_panel"
@@ -637,6 +748,7 @@ class METALLIANO_PT_main_panel(bpy.types.Panel):
         layout = self.layout
         scene = context.scene
 
+        layout.operator("metalliano.open_studio_window", text=tr("Открыть Metalliano Studio"), icon="WINDOW")
         layout.label(text=tr("Procedural Scene Builder"), icon="MOD_BUILD")
         layout.prop(scene, "metalliano_scripts_dir", text=tr("Библиотека"))
 
@@ -682,6 +794,8 @@ CLASSES = (
     METALLIANO_OT_refresh_scripts,
     METALLIANO_OT_check_script,
     METALLIANO_OT_run_script,
+    METALLIANO_OT_open_studio_window,
+    METALLIANO_PT_studio_panel,
     METALLIANO_PT_main_panel,
 )
 
