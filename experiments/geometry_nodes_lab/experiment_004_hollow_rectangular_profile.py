@@ -77,9 +77,11 @@ def build_group():
     inner_w = math_node(n, "SUBTRACT", "Inner width", (-650, 200))
     links.new(outer_w, inner_w.inputs[0])
     links.new(wall, inner_w.inputs[1])
-    inner_h = math_node(n, "SUBTRACT", "Inner height", (-650, 0))
+    two_wall = math_node(n, "MULTIPLY", "Two wall thicknesses", (-650, -100), 2.0)
+    links.new(wall, two_wall.inputs[0])
+    inner_h = math_node(n, "SUBTRACT", "Clear inner height", (-400, -150))
     links.new(outer_h, inner_h.inputs[0])
-    links.new(wall, inner_h.inputs[1])
+    links.new(two_wall.outputs[0], inner_h.inputs[1])
 
     # Top and bottom walls: full outer width, one wall thickness high.
     horizontal_size = combine(n, "Top/bottom wall size", (-400, 450))
