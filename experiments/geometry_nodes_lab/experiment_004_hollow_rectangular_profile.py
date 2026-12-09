@@ -58,6 +58,9 @@ def build_group():
         socket.max_value = hi
     hollow_socket = g.inputs.new("NodeSocketBool", "Полая модель")
     hollow_socket.default_value = False
+    # Rebuild the output interface explicitly; Blender may retain duplicate sockets.
+    for socket in list(g.outputs):
+        g.outputs.remove(socket)
     g.outputs.new("NodeSocketGeometry", "Geometry")
 
     n, links = g.nodes, g.links
