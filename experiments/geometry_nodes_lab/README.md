@@ -19,6 +19,7 @@ Explore Blender 3.6 Geometry Nodes as a procedural geometry engine for Metallian
 - **Experiment 003 — Two adjustable cross-members:** Blender runtime test passed for independent movement of the middle and upper members. The middle and upper cross-members have independent height inputs while the lower member remains fixed. See [EXPERIMENT_003_README.md](EXPERIMENT_003_README.md).
 - **Experiment 004 — Parametric rectangular profile:** passed in Blender 3.6. The `Полая модель` checkbox switches between a lightweight solid envelope and a four-wall open-ended hollow section. Length, outer width, outer height, and wall thickness were all tested; wall thickness changes the inner opening without changing outer dimensions. See [EXPERIMENT_004_README.md](EXPERIMENT_004_README.md).
 - **Experiment 005 — Four-member rectangular frame:** construction and all four geometry parameters verified in Blender 3.6. The cross-members maintain correct contact with the inner faces of the uprights across all four parameter changes, with no visible gaps or intersections. See [EXPERIMENT_005_README.md](EXPERIMENT_005_README.md).
+- **Experiment 006 — 45-degree mitered rectangular frame:** script and test plan added; not yet run in Blender. It deforms the cube vertices with Geometry Nodes fields to create matching planar miter faces at all four corners. See [EXPERIMENT_006_README.md](EXPERIMENT_006_README.md).
 
 ## Experiment 001: dining-table side frame
 
