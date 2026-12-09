@@ -18,6 +18,9 @@ import bpy
 import json
 import os
 import traceback
+import gpu
+import blf
+from gpu_extras.batch import batch_for_shader
 
 from bpy.props import StringProperty, EnumProperty, FloatProperty, BoolProperty
 from .localization import tr, LANGUAGE_ITEMS
@@ -648,6 +651,164 @@ class METALLIANO_OT_open_studio_window(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def _studio_draw_rect(shader, x1, y1, x2, y2, color):
+    vertices = ((x1, y1), (x2, y1), (x2, y2), (x1, y2))
+    batch = batch_for_shader(shader, "TRI_FAN", {"pos": vertices})
+    shader.bind()
+    shader.uniform_float("color", color)
+    batch.draw(shader)
+
+
+class METALLIANO_OT_studio_color_slider(bpy.types.Operator):
+    bl_idname = "metalliano.studio_color_slider"
+    bl_label = "Adjust parameter"
+    bl_description = "Open a Metalliano colour slider"
+
+    property_name: StringProperty()
+    minimum: FloatProperty()
+    maximum: FloatProperty()
+    title: StringProperty()
+
+    def _value_from_mouse(self, mouse_x):
+        left = self._panel_x + 34
+        right = self._panel_x + self._panel_width - 34
+        factor = max(0.0, min(1.0, (mouse_x - left) / float(right - left)))
+        self._value = self.minimum + factor * (self.maximum - self.minimum)
+        self._value = round(self._value)
+        setattr(self._scene, self.property_name, self._value)
+
+    def _draw(self, context):
+        region = self._region
+        width = self._panel_width
+        height = self._panel_height
+        x = self._panel_x
+        y = self._panel_y
+        left = x + 34
+        right = x + width - 34
+        track_y = y + 61
+        ratio = 0.0
+        if self.maximum > self.minimum:
+            ratio = (self._value - self.minimum) / (self.maximum - self.minimum)
+        ratio = max(0.0, min(1.0, ratio))
+        split = left + (right - left) * ratio
+
+        gpu.state.blend_set("ALPHA")
+        shader = gpu.shader.from_builtin("2D_UNIFORM_COLOR")
+        _studio_draw_rect(shader, x, y, x + width, y + height, (0.055, 0.058, 0.064, 0.98))
+        _studio_draw_rect(shader, x + 1, y + height - 4, x + width - 1, y + height - 1,
+                          (0.757, 0.604, 0.416, 1.0))
+        _studio_draw_rect(shader, left, track_y - 5, right, track_y + 5,
+                          (0.471, 0.525, 0.420, 1.0))
+        if split > left:
+            _studio_draw_rect(shader, left, track_y - 5, split, track_y + 5,
+                              (0.757, 0.604, 0.416, 1.0))
+
+        segments = 32
+        circle = [(split + 9.0 * __import__("math").cos(i * 6.28318530718 / segments),
+                   track_y + 9.0 * __import__("math").sin(i * 6.28318530718 / segments))
+                  for i in range(segments)]
+        batch = batch_for_shader(shader, "TRI_FAN", {"pos": [(split, track_y)] + circle})
+        shader.bind()
+        shader.uniform_float("color", (0.90, 0.76, 0.59, 1.0))
+        batch.draw(shader)
+        gpu.state.blend_set("NONE")
+
+        font_id = 0
+        blf.size(font_id, 16, 72)
+        blf.color(font_id, 0.96, 0.96, 0.94, 1.0)
+        blf.position(font_id, x + 24, y + height - 34, 0)
+        blf.draw(font_id, self.title)
+        blf.size(font_id, 13, 72)
+        blf.color(font_id, 0.72, 0.73, 0.72, 1.0)
+        blf.position(font_id, x + 24, y + 23, 0)
+        blf.draw(font_id, "%.0f mm    |    %.0f — %.0f mm" %
+                 (self._value, self.minimum, self.maximum))
+
+    def invoke(self, context, event):
+        if not context.area or context.area.type != "VIEW_3D":
+            return {"CANCELLED"}
+        self._scene = context.scene
+        self._initial_value = float(getattr(self._scene, self.property_name))
+        self._value = self._initial_value
+        self._panel_width = min(480, max(320, context.region.width - 40))
+        self._panel_height = 132
+        self._region = next((region for region in context.area.regions
+                             if region.type == "WINDOW"), None)
+        if self._region is None:
+            return {"CANCELLED"}
+        self._panel_x = max(12, (self._region.width - self._panel_width) / 2)
+        self._panel_y = max(12, (self._region.height - self._panel_height) / 2)
+        self._dragging = False
+        self._draw_handle = bpy.types.SpaceView3D.draw_handler_add(
+            self._draw, (context,), "WINDOW", "POST_PIXEL"
+        )
+        context.window_manager.modal_handler_add(self)
+        self._region.tag_redraw()
+        return {"RUNNING_MODAL"}
+
+    def modal(self, context, event):
+        if event.type in {"ESC", "RIGHTMOUSE"}:
+            setattr(self._scene, self.property_name, self._initial_value)
+            self._finish(context)
+            return {"CANCELLED"}
+
+        if event.type in {"RET", "NUMPAD_ENTER"}:
+            self._finish(context)
+            return {"FINISHED"}
+
+        mouse_x = event.mouse_x - self._region.x
+        mouse_y = event.mouse_y - self._region.y
+        left = self._region.x + self._panel_x + 24
+        right = self._region.x + self._panel_x + self._panel_width - 24
+        bottom = self._region.y + self._panel_y
+        top = bottom + self._panel_height
+        track_bottom = self._region.y + self._panel_y + 45
+        track_top = self._region.y + self._panel_y + 78
+
+        if event.type == "LEFTMOUSE" and event.value == "PRESS":
+            if left <= event.mouse_x <= right and track_bottom <= event.mouse_y <= track_top:
+                self._dragging = True
+                self._value_from_mouse(mouse_x)
+                self._region.tag_redraw()
+                return {"RUNNING_MODAL"}
+            if not (self._region.x + self._panel_x <= event.mouse_x <= self._region.x + self._panel_x + self._panel_width
+                    and bottom <= event.mouse_y <= top):
+                self._finish(context)
+                return {"FINISHED"}
+
+        if event.type == "MOUSEMOVE" and self._dragging:
+            self._value_from_mouse(mouse_x)
+            self._region.tag_redraw()
+            return {"RUNNING_MODAL"}
+
+        if event.type == "LEFTMOUSE" and event.value == "RELEASE":
+            self._dragging = False
+            return {"RUNNING_MODAL"}
+
+        return {"RUNNING_MODAL"}
+
+    def _finish(self, context):
+        if getattr(self, "_draw_handle", None) is not None:
+            bpy.types.SpaceView3D.draw_handler_remove(self._draw_handle, "WINDOW")
+            self._draw_handle = None
+        if getattr(self, "_region", None):
+            self._region.tag_redraw()
+
+
+def draw_studio_slider(layout, scene, prop):
+    row = layout.row(align=True)
+    row.label(text=tr(SCENE_FLOATS[prop][0]))
+    operator = row.operator(
+        "metalliano.studio_color_slider",
+        text="%.0f mm" % getattr(scene, prop),
+        icon="DRIVER",
+    )
+    operator.property_name = prop
+    operator.minimum = SCENE_FLOATS[prop][2]
+    operator.maximum = SCENE_FLOATS[prop][3]
+    operator.title = tr(SCENE_FLOATS[prop][0])
+
+
 class METALLIANO_PT_studio_panel(bpy.types.Panel):
     bl_label = "Metalliano Studio"
     bl_idname = "METALLIANO_PT_studio_panel"
@@ -684,7 +845,7 @@ class METALLIANO_PT_studio_panel(bpy.types.Panel):
             box = layout.box()
             box.label(text=title, icon=icon)
             for prop in props:
-                box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+                draw_studio_slider(box, scene, prop)
 
         box = layout.box()
         box.label(text=tr("Продольные связи"), icon="MOD_ARRAY")
@@ -693,16 +854,16 @@ class METALLIANO_PT_studio_panel(bpy.types.Panel):
             box.prop(scene, "metalliano_rail_layout", text=tr("Расположение"))
             box.prop(scene, "metalliano_rail_configuration", text=tr("Количество"))
             for prop in ("metalliano_rail_profile_width_mm", "metalliano_rail_profile_height_mm"):
-                box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+                draw_studio_slider(box, scene, prop)
             if scene.metalliano_rail_configuration == "paired":
-                box.prop(scene, "metalliano_rail_pair_closing_mm", text=tr("Сближение, мм"), slider=True)
+                draw_studio_slider(box, scene, "metalliano_rail_pair_closing_mm")
             else:
-                box.prop(scene, "metalliano_rail_y_offset_mm", text=tr("Смещение по ширине, мм"), slider=True)
-            box.prop(scene, "metalliano_rail_z_offset_mm", text=tr("Положение по высоте, мм"), slider=True)
+                draw_studio_slider(box, scene, "metalliano_rail_y_offset_mm")
+            draw_studio_slider(box, scene, "metalliano_rail_z_offset_mm")
             if scene.metalliano_rail_layout == "centreline":
                 box.prop(scene, "metalliano_show_lower_cross_member", text=tr("Нижняя поперечина"), toggle=True)
                 if scene.metalliano_show_lower_cross_member:
-                    box.prop(scene, "metalliano_lower_cross_member_offset_mm", text=tr("Отступ снизу, мм"), slider=True)
+                    draw_studio_slider(box, scene, "metalliano_lower_cross_member_offset_mm")
 
         box = layout.box()
         box.label(text=tr("Соединения и крепёж"), icon="CONSTRAINT")
@@ -713,7 +874,7 @@ class METALLIANO_PT_studio_panel(bpy.types.Panel):
             "metalliano_mount_plate_length_mm", "metalliano_mount_plate_width_mm",
             "metalliano_table_screw_head_diameter_mm"
         ):
-            box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+            draw_studio_slider(box, scene, prop)
         for prop, label in (
             ("metalliano_show_mounting_plates", "Монтажные пластины"),
             ("metalliano_show_joint_fasteners", "Крепёж соединений"),
@@ -724,7 +885,7 @@ class METALLIANO_PT_studio_panel(bpy.types.Panel):
         box = layout.box()
         box.label(text=tr("Столешница и опоры"), icon="MESH_CUBE")
         for prop in ("metalliano_top_edge_radius_mm", "metalliano_foot_pad_diameter_mm", "metalliano_foot_pad_height_mm"):
-            box.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]), slider=True)
+            draw_studio_slider(box, scene, prop)
         box.prop(scene, "metalliano_show_foot_pads", text=tr("Регулируемые опоры"), toggle=True)
 
         box = layout.box()
@@ -795,6 +956,7 @@ CLASSES = (
     METALLIANO_OT_check_script,
     METALLIANO_OT_run_script,
     METALLIANO_OT_open_studio_window,
+    METALLIANO_OT_studio_color_slider,
     METALLIANO_PT_studio_panel,
     METALLIANO_PT_main_panel,
 )
