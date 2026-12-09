@@ -6,7 +6,7 @@
 bl_info = {
     "name": "Metalliano AI",
     "author": "Metalliano",
-    "version": (0, 7, 0),
+    "version": (0, 7, 1),
     "blender": (3, 6, 0),
     "location": "Separate Blender window > View3D Sidebar > Studio",
     "description": "Browse and run reviewed procedural furniture scripts",
