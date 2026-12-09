@@ -41,3 +41,9 @@ Edit the six inputs in the Geometry Nodes modifier. No script re-run is needed f
 
 ## Deliberately deferred
 No hollow profile walls, mitres, end plates, bolts, BOM extraction, drawings, material assignment, collision-aware limits, or production add-on integration.
+
+## Test results — partially confirmed in Blender 3.6
+
+The script ran successfully and the upper and middle cross-members were confirmed to move independently using their separate Geometry Nodes controls.
+
+The remaining acceptance checks (fixed lower member, unchanged frame/profile dimensions, collision behavior, and continuous viewport response while dragging) have not yet been explicitly reported and remain to be verified if needed.
