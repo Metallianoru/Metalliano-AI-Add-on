@@ -16,6 +16,7 @@ bl_info = {
 import ast
 import bpy
 import json
+import math
 import os
 import traceback
 import gpu
@@ -696,20 +697,20 @@ class METALLIANO_OT_studio_color_slider(bpy.types.Operator):
         shader = gpu.shader.from_builtin("2D_UNIFORM_COLOR")
         _studio_draw_rect(shader, x, y, x + width, y + height, (0.055, 0.058, 0.064, 0.98))
         _studio_draw_rect(shader, x + 1, y + height - 4, x + width - 1, y + height - 1,
-                          (0.757, 0.604, 0.416, 1.0))
+                          (0.540, 0.323, 0.144, 1.0))
         _studio_draw_rect(shader, left, track_y - 5, right, track_y + 5,
-                          (0.471, 0.525, 0.420, 1.0))
+                          (0.188, 0.238, 0.144, 1.0))
         if split > left:
             _studio_draw_rect(shader, left, track_y - 5, split, track_y + 5,
                               (0.757, 0.604, 0.416, 1.0))
 
         segments = 32
-        circle = [(split + 9.0 * __import__("math").cos(i * 6.28318530718 / segments),
-                   track_y + 9.0 * __import__("math").sin(i * 6.28318530718 / segments))
+        circle = [(split + 9.0 * math.cos(i * 6.28318530718 / segments),
+                   track_y + 9.0 * math.sin(i * 6.28318530718 / segments))
                   for i in range(segments)]
         batch = batch_for_shader(shader, "TRI_FAN", {"pos": [(split, track_y)] + circle})
         shader.bind()
-        shader.uniform_float("color", (0.90, 0.76, 0.59, 1.0))
+        shader.uniform_float("color", (0.680, 0.456, 0.258, 1.0))
         batch.draw(shader)
         gpu.state.blend_set("NONE")
 
