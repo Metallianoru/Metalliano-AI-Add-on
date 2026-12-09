@@ -24,6 +24,10 @@ The experiment is isolated and does not modify the production add-on, BOM, drawi
 ## Run
 Open `experiment_005_rectangular_frame.py` in Blender 3.6 Text Editor and run it. The script creates `METALLIANO_GN_TEST_RECTANGULAR_FRAME_005`.
 
+## Blender runtime verification
+
+**Initial runtime checks passed in Blender 3.6.** The user confirmed that the script runs without errors, creates a frame visually matching the established Experiment 001 construction, and all four inputs (frame width, frame height, profile width, profile depth) update the geometry as intended. Detailed corner/interface inspection and any additional acceptance checks remain pending.
+
 ## Acceptance checks
 1. The script runs without errors and creates visible geometry.
 2. The frame contains two uprights and two cross-members.
