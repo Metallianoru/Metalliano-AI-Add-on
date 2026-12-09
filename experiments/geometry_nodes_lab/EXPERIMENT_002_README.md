@@ -38,3 +38,13 @@ Edit the five inputs in the Geometry Nodes modifier. No re-run is needed for par
 
 ## Deliberately deferred
 No hollow profile walls, mitres, end plates, bolts, BOM extraction, drawings, material assignment, collision-aware limits, or production add-on integration.
+
+## Test results — passed in Blender 3.6
+
+The prototype was run successfully in Blender 3.6 without errors. All five Geometry Nodes inputs were visible in the modifier.
+
+The middle cross-member was moved by changing **Cross-member Center Height (mm)** from 355 mm to 450 mm. Only the middle cross-member moved upward; the frame dimensions and the positions of the fixed top and bottom cross-members remained unchanged.
+
+**Real-time interaction confirmed:** while dragging the Geometry Nodes slider, the middle cross-member updated continuously in the viewport. No script re-run was required.
+
+Acceptance checks 1–5 passed.
