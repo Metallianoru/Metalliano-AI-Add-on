@@ -391,6 +391,10 @@ def draw_wizard_controls(layout, scene):
         ))
 
     elif step == "CONNECTIONS":
+        _draw_scene_props(content, scene, (
+            "metalliano_rail_profile_width_mm",
+            "metalliano_rail_profile_height_mm",
+        ))
         content.prop(scene, "metalliano_rail_layout", text=tr("Расположение"))
         content.prop(scene, "metalliano_show_longitudinal_rails", text=tr("Продольные связи"))
         content.prop(scene, "metalliano_rail_configuration", text=tr("Количество продольных связей"))
