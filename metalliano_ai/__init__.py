@@ -355,6 +355,61 @@ def _draw_scene_props(layout, scene, prop_names):
         col.prop(scene, prop, text=tr(SCENE_FLOATS[prop][0]))
 
 
+def draw_wizard_review(layout, scene):
+    summary = layout.box()
+    summary.label(text=tr("Сводка параметров"), icon="TEXT")
+    summary.label(text=tr("Габариты: %s × %s × %s мм") % (
+        "%.0f" % scene.metalliano_length_mm,
+        "%.0f" % scene.metalliano_width_mm,
+        "%.0f" % scene.metalliano_height_mm,
+    ))
+    summary.label(text=tr("Толщина столешницы: %s мм") % ("%.0f" % scene.metalliano_top_thickness_mm))
+    summary.label(text=tr("Профиль рамы: %s × %s мм") % (
+        "%.0f" % scene.metalliano_frame_profile_width_mm,
+        "%.0f" % scene.metalliano_frame_profile_height_mm,
+    ))
+    summary.label(text=tr("Профиль связей: %s × %s мм") % (
+        "%.0f" % scene.metalliano_rail_profile_width_mm,
+        "%.0f" % scene.metalliano_rail_profile_height_mm,
+    ))
+
+    rail_layouts = {
+        "under_top": tr("Под столешницей"),
+        "centreline": tr("По центру"),
+    }
+    rail_counts = {
+        "single": tr("Одна"),
+        "paired": tr("Две симметричные"),
+    }
+    summary.label(text=tr("Положение связей: %s") % rail_layouts.get(scene.metalliano_rail_layout, scene.metalliano_rail_layout))
+    summary.label(text=tr("Количество связей: %s") % rail_counts.get(scene.metalliano_rail_configuration, scene.metalliano_rail_configuration))
+    summary.label(text=tr("Отделка металла: %s") % tr({
+        "blackened": "Чернёная сталь",
+        "raw_steel": "Натуральная сталь",
+        "aged_bronze": "Состаренная бронза",
+    }.get(scene.metalliano_metal_finish, scene.metalliano_metal_finish)))
+    summary.label(text=tr("Отделка древесины: %s") % tr({
+        "smoked_oak": "Морёный дуб",
+        "natural_oak": "Натуральный дуб",
+        "dark_walnut": "Тёмный орех",
+    }.get(scene.metalliano_wood_finish, scene.metalliano_wood_finish)))
+
+    validation = layout.box()
+    validation.label(text=tr("Проверка параметров"), icon="CHECKMARK")
+    errors = []
+    for prop_name, definition in SCENE_FLOATS.items():
+        value = getattr(scene, prop_name)
+        _name, _default, minimum, maximum = definition
+        if value < minimum or value > maximum:
+            errors.append(SCENE_FLOATS[prop_name][0])
+    if errors:
+        row = validation.row()
+        row.alert = True
+        row.label(text=tr("Параметр вне допустимого диапазона: %s") % ", ".join(errors), icon="ERROR")
+    else:
+        validation.label(text=tr("Проверка диапазонов параметров пройдена."), icon="CHECKMARK")
+
+
 def draw_wizard_controls(layout, scene):
     step_ids = WIZARD_STEP_IDS
     step = scene.metalliano_wizard_step
@@ -436,6 +491,7 @@ def draw_wizard_controls(layout, scene):
         content.prop(scene, "metalliano_wood_finish", text=tr("Отделка древесины"))
 
     elif step == "REVIEW":
+        draw_wizard_review(content, scene)
         if scene.metalliano_spec_json:
             draw_specification(content, scene)
         else:
