@@ -38,8 +38,7 @@ def build_group():
         socket.max_value = maximum
     group.outputs.new("NodeSocketGeometry", "Geometry")
 
-    nodes = group.nodes
-    links = group.links
+    nodes, links = group.nodes, group.links
     group_input = nodes.new("NodeGroupInput")
     group_input.location = (-900, 200)
     group_output = nodes.new("NodeGroupOutput")
@@ -52,9 +51,8 @@ def build_group():
     length = to_metres(group_input.outputs["Segment Length (mm)"], 400)
     width = to_metres(group_input.outputs["Profile Width (mm)"], 200)
     depth = to_metres(group_input.outputs["Profile Depth (mm)"], 0)
-
     half_length = math_node(nodes, links, "MULTIPLY", "Half segment length",
-                             (-400, 400), length, 0.5)
+                            (-400, 400), length, 0.5)
 
     size = nodes.new("ShaderNodeCombineXYZ")
     size.label = "Rectangular profile segment dimensions"
@@ -73,13 +71,10 @@ def build_group():
     moving_cube.location = (50, -100)
     links.new(size.outputs["Vector"], moving_cube.inputs["Size"])
 
+    # Fixed segment runs from X=0 to X=Length.
     fixed_translation = nodes.new("ShaderNodeCombineXYZ")
     fixed_translation.label = "Fixed segment centre"
     fixed_translation.location = (50, 650)
-    links.new(half_length, fixed_translation.inputs["X"])
-    # The first segment runs from X=0 to X=Length.
-    # Its centre is therefore at +Length/2.
-    fixed_translation.inputs["X"].default_value = 0.0
     links.new(half_length, fixed_translation.inputs["X"])
 
     fixed_transform = nodes.new("GeometryNodeTransform")
@@ -89,8 +84,8 @@ def build_group():
     links.new(fixed_translation.outputs["Vector"], fixed_transform.inputs["Translation"])
 
     # Rotate the second segment by -90 degrees around Y. Its local +X axis
-    # becomes world +Z. Translate its centre to (0, 0, Length/2), so its
-    # lower end lands exactly on the fixed segment's end at the origin.
+    # becomes world +Z. Its centre is translated to Z=Length/2 so the
+    # lower end lands exactly on the fixed segment end at the origin.
     rotation = nodes.new("ShaderNodeCombineXYZ")
     rotation.label = "Fixed hinge rotation: -90 degrees around Y"
     rotation.location = (50, -350)
@@ -114,7 +109,6 @@ def build_group():
     links.new(fixed_transform.outputs["Geometry"], join.inputs["Geometry"])
     links.new(moving_transform.outputs["Geometry"], join.inputs["Geometry"])
     links.new(join.outputs["Geometry"], group_output.inputs["Geometry"])
-
     return group
 
 
