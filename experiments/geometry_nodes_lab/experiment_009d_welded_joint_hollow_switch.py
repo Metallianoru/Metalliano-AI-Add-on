@@ -135,34 +135,45 @@ def build_group():
     profile_size = vector_node(nodes, links, "Extended stock dimensions (X=length, Y=depth, Z=width)",
                                (-500, 500), extended_length, depth, width)
 
-    # Hollow section: four wall plates, open at both ends.
+    # Hollow section: one continuous shell created by subtracting an
+    # oversized inner prism from the outer prism. Both ends remain open.
+    # This avoids four separate wall meshes with coincident boundary faces.
     def make_hollow(label, x, y):
-        two_t = math_node(nodes, links, "MULTIPLY", label + " 2t", (x, y-700), wall, 2.0)
-        inner_w = math_node(nodes, links, "SUBTRACT", label + " inner width", (x+220, y-700), width, two_t)
-        hw = math_node(nodes, links, "MULTIPLY", label + " half width", (x, y-900), width, 0.5)
-        hd = math_node(nodes, links, "MULTIPLY", label + " half depth", (x, y-1100), depth, 0.5)
-        ht = math_node(nodes, links, "MULTIPLY", label + " half wall", (x, y-1300), wall, 0.5)
-        zo = math_node(nodes, links, "SUBTRACT", label + " Z offset", (x+220, y-900), hw, ht)
-        yo = math_node(nodes, links, "SUBTRACT", label + " Y offset", (x+220, y-1100), hd, ht)
-        nz = math_node(nodes, links, "MULTIPLY", label + " -Z", (x+440, y-900), zo, -1.0)
-        ny = math_node(nodes, links, "MULTIPLY", label + " -Y", (x+440, y-1100), yo, -1.0)
-        hsize = vector_node(nodes, links, label + " horizontal walls", (x+440,y+100), extended_length, depth, wall)
-        vsize = vector_node(nodes, links, label + " side walls", (x+440,y-300), extended_length, wall, inner_w)
-        join_h = nodes.new("GeometryNodeJoinGeometry")
-        join_h.label = label + " four walls"
-        join_h.location = (x+1450,y-200)
-        for suffix, size, py, pz, row in (("top",hsize,None,zo,y+100),("bottom",hsize,None,nz,y-100),("side A",vsize,yo,None,y-300),("side B",vsize,ny,None,y-500)):
-            c = nodes.new("GeometryNodeMeshCube")
-            c.label = label + " " + suffix
-            c.location = (x+660,row)
-            links.new(size,c.inputs["Size"])
-            pos = vector_node(nodes,links,label+" "+suffix+" position",(x+860,row),None,py,pz)
-            tr = nodes.new("GeometryNodeTransform")
-            tr.location = (x+1080,row)
-            links.new(c.outputs["Mesh"],tr.inputs["Geometry"])
-            links.new(pos,tr.inputs["Translation"])
-            links.new(tr.outputs["Geometry"],join_h.inputs["Geometry"])
-        return join_h.outputs["Geometry"]
+        two_t = math_node(nodes, links, "MULTIPLY", label + " 2t",
+                          (x, y-700), wall, 2.0)
+        inner_width = math_node(nodes, links, "SUBTRACT", label + " inner width",
+                                (x+220, y-700), width, two_t)
+        inner_depth = math_node(nodes, links, "SUBTRACT", label + " inner depth",
+                                (x+220, y-900), depth, two_t)
+        inner_length = math_node(nodes, links, "ADD", label + " open-end cutter length",
+                                 (x+220, y-1100), extended_length, 0.004)
+
+        outer_size = vector_node(nodes, links, label + " outer dimensions",
+                                 (x+440, y+100), extended_length, depth, width)
+        inner_size = vector_node(nodes, links, label + " inner dimensions",
+                                 (x+440, y-300), inner_length, inner_depth, inner_width)
+
+        outer_cube = nodes.new("GeometryNodeMeshCube")
+        outer_cube.label = label + " outer solid"
+        outer_cube.location = (x+660, y+100)
+        links.new(outer_size, outer_cube.inputs["Size"])
+
+        inner_cube = nodes.new("GeometryNodeMeshCube")
+        inner_cube.label = label + " inner void — open ends"
+        inner_cube.location = (x+660, y-300)
+        links.new(inner_size, inner_cube.inputs["Size"])
+
+        hollow = nodes.new("GeometryNodeMeshBoolean")
+        hollow.label = label + " continuous hollow shell"
+        hollow.location = (x+950, y-100)
+        hollow.operation = "DIFFERENCE"
+        try:
+            hollow.solver = "EXACT"
+        except Exception:
+            pass
+        links.new(outer_cube.outputs["Mesh"], hollow.inputs["Mesh 1"])
+        links.new(inner_cube.outputs["Mesh"], hollow.inputs["Mesh 2"])
+        return hollow.outputs["Mesh"]
 
     def choose_profile(label, solid, hollow_geo, x, y):
         sw = nodes.new("GeometryNodeSwitch")
