@@ -7,7 +7,7 @@ import bpy
 import math
 
 OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009D"
-GROUP = "Metalliano | Welded Miter Joint | GN Lab 009D"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 010 Base"
 
 
 def math_node(nodes, links, operation, label, location, input_a, value_b):
