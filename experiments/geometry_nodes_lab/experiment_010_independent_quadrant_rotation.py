@@ -1,4 +1,4 @@
-# Metalliano Geometry Nodes Lab — Experiment 010F
+# Metalliano Geometry Nodes Lab — Experiment 010G
 # Stage F: dynamically extend horizontal cross-members as their Z tilt increases.
 # Blender 3.6+. Run from Blender Text Editor.
 # Stage F: individually calculated lower cross-member reach to a shared intersection.
@@ -8,7 +8,7 @@ import bpy
 import math
 
 OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009D"
-GROUP = "Metalliano | Welded Miter Joint | GN Lab 010F Base"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 010G Base"
 
 
 def math_node(nodes, links, operation, label, location, input_a, value_b):
@@ -321,8 +321,8 @@ def build_group():
 
 
  
-OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010F"
-GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010F"
+OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010G"
+GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010G"
 
 def build_group_010(base_group):
     old=bpy.data.node_groups.get(GROUP_010)
@@ -450,6 +450,35 @@ def build_group_010(base_group):
         links.new(hh.outputs[0],tz.inputs[0]); tz.inputs[1].default_value=tzs
         pos=nodes.new("ShaderNodeCombineXYZ"); pos.label=label+" corner pivot position"; pos.location=(100,y-550)
         links.new(tx.outputs[0],pos.inputs["X"]); links.new(tz.outputs[0],pos.inputs["Z"])
+
+        # The asymmetric axis intersection is offset in the XY sidewall plane.
+        # Calculate it from the Q1 pivot and Q1's individual axis reach.
+        if i == 0:
+            q1_signed_rad = nodes.new("ShaderNodeMath"); q1_signed_rad.operation="MULTIPLY"
+            q1_signed_rad.label="Q1 signed Z angle radians"; q1_signed_rad.location=(100,y-1250)
+            links.new(gi.outputs["Q1 bottom-left — наклон Z (deg)"],q1_signed_rad.inputs[0])
+            q1_signed_rad.inputs[1].default_value=math.pi/180.0
+            q1_reach_m = nodes.new("ShaderNodeMath"); q1_reach_m.operation="MULTIPLY"
+            q1_reach_m.label="Q1 intersection reach metres"; q1_reach_m.location=(1100,y-700)
+            links.new(reach_switch.outputs["Output"],q1_reach_m.inputs[0])
+            q1_reach_m.inputs[1].default_value=0.001
+            q1_cos = nodes.new("ShaderNodeMath"); q1_cos.operation="COSINE"
+            q1_cos.label="Q1 axis X direction"; q1_cos.location=(300,y-1250)
+            links.new(q1_signed_rad.outputs[0],q1_cos.inputs[0])
+            q1_sin = nodes.new("ShaderNodeMath"); q1_sin.operation="SINE"
+            q1_sin.label="Q1 axis Y direction"; q1_sin.location=(300,y-1400)
+            links.new(q1_signed_rad.outputs[0],q1_sin.inputs[0])
+            q1_dx = nodes.new("ShaderNodeMath"); q1_dx.operation="MULTIPLY"
+            q1_dx.label="Q1 pivot-to-intersection X"; q1_dx.location=(1300,y-700)
+            links.new(q1_reach_m.outputs[0],q1_dx.inputs[0]); links.new(q1_cos.outputs[0],q1_dx.inputs[1])
+            q1_dy = nodes.new("ShaderNodeMath"); q1_dy.operation="MULTIPLY"
+            q1_dy.label="Q1 pivot-to-intersection Y"; q1_dy.location=(1300,y-850)
+            links.new(q1_reach_m.outputs[0],q1_dy.inputs[0]); links.new(q1_sin.outputs[0],q1_dy.inputs[1])
+            intersection_x = nodes.new("ShaderNodeMath"); intersection_x.operation="ADD"
+            intersection_x.label="Shared axis intersection X"; intersection_x.location=(1500,y-700)
+            links.new(tx.outputs[0],intersection_x.inputs[0]); links.new(q1_dx.outputs[0],intersection_x.inputs[1])
+            intersection_y = q1_dy
+
         place_fixed=nodes.new("GeometryNodeTransform"); place_fixed.label=label+" horizontal member mirror and place"; place_fixed.location=(350,y+100)
         links.new(tilt_fixed.outputs["Geometry"],place_fixed.inputs["Geometry"]); place_fixed.inputs["Scale"].default_value=(sx,1.0,sz)
         links.new(pos.outputs["Vector"],place_fixed.inputs["Translation"])
@@ -457,8 +486,8 @@ def build_group_010(base_group):
         links.new(tilt_moving.outputs["Geometry"],place_moving.inputs["Geometry"]); place_moving.inputs["Scale"].default_value=(sx,1.0,sz)
         links.new(pos.outputs["Vector"],place_moving.inputs["Translation"])
 
-        # 010E: adapt the lower central miter plane to the average Z tilt
-        # of Q1 and Q2. The plane passes through the sidewall centre.
+        # 010G: adapt the lower central miter plane to the average Z tilt
+        # of Q1 and Q2. The plane passes through the calculated intersection of the two lower member axes.
         # X tilt rolls the profile around its longitudinal axis and does
         # not change the centre-cut normal.
         if i in (0, 1):
@@ -471,7 +500,7 @@ def build_group_010(base_group):
             cutter_transform.location=(850,y-350)
             links.new(cutter.outputs["Mesh"],cutter_transform.inputs["Geometry"])
             # The right member is mirrored on X, so its world-space tilt has the
-            # opposite sign. The shared bisector therefore uses (Q1 - Q2) / 2.
+            # opposite sign. The shared bisector uses (Q1 - Q2) / 2, and its plane is translated to the calculated axis intersection.
             z_sum=nodes.new("ShaderNodeMath"); z_sum.operation="SUBTRACT"
             z_sum.label="Lower pair — Q1 Z minus Q2 Z"; z_sum.location=(650,y-650)
             links.new(gi.outputs["Q1 bottom-left — наклон Z (deg)"],z_sum.inputs[0])
@@ -498,7 +527,18 @@ def build_group_010(base_group):
             offset=nodes.new("ShaderNodeCombineXYZ"); offset.label="Offset along adaptive normal"
             offset.location=(1250,y-900)
             links.new(ox.outputs[0],offset.inputs["X"]); links.new(oy.outputs[0],offset.inputs["Y"])
-            links.new(offset.outputs["Vector"],cutter_transform.inputs["Translation"])
+            plane_x = nodes.new("ShaderNodeMath"); plane_x.operation="ADD"
+            plane_x.label="Central plane X — intersection plus normal offset"; plane_x.location=(1450,y-850)
+            links.new(intersection_x.outputs[0],plane_x.inputs[0]); links.new(ox.outputs[0],plane_x.inputs[1])
+            plane_y = nodes.new("ShaderNodeMath"); plane_y.operation="ADD"
+            plane_y.label="Central plane Y — intersection plus normal offset"; plane_y.location=(1450,y-1050)
+            links.new(intersection_y.outputs[0],plane_y.inputs[0]); links.new(oy.outputs[0],plane_y.inputs[1])
+            plane_translation = nodes.new("ShaderNodeCombineXYZ")
+            plane_translation.label="Adaptive half-space positioned at shared intersection"
+            plane_translation.location=(1650,y-900)
+            links.new(plane_x.outputs[0],plane_translation.inputs["X"])
+            links.new(plane_y.outputs[0],plane_translation.inputs["Y"])
+            links.new(plane_translation.outputs["Vector"],cutter_transform.inputs["Translation"])
             trim=nodes.new("GeometryNodeMeshBoolean")
             trim.operation="DIFFERENCE"
             trim.label=label+" adaptive miter cut at lower centre"
@@ -522,10 +562,10 @@ def main():
     node_group=build_group_010(base_group)
     mesh=bpy.data.meshes.new(OBJ_010+"_Mesh")
     obj=bpy.data.objects.new(OBJ_010,mesh); bpy.context.collection.objects.link(obj)
-    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010E","NODES"); mod.node_group=node_group
+    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010G","NODES"); mod.node_group=node_group
     for selected in list(bpy.context.selected_objects): selected.select_set(False)
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    print("GN Lab 010E ready: lower cross-members are individually extended or shortened to a shared intersection computed from both same-sign Z tilt angles; vertical members retain the 010D behaviour.")
+    print("GN Lab 010G ready: lower cross-members are individually extended or shortened to a shared intersection computed from both same-sign Z tilt angles; vertical members retain the 010D behaviour.")
     print("Test the lower central joint first at zero tilt. The lower cross-member reaches are calculated independently from both same-sign angles. Test Q1=Q2=0, then 18/18, 30/30, 45/45, 60/60 and finally asymmetric 45/15. This remains an isolated lower-pair test.")
 
 main()
