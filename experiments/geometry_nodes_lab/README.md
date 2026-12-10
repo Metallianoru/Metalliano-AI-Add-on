@@ -21,6 +21,7 @@ Explore Blender 3.6 Geometry Nodes as a procedural geometry engine for Metallian
 - **Experiment 005 — Four-member rectangular frame:** construction, all four geometry parameters, and correct member-to-member contact verified in Blender 3.6. See [EXPERIMENT_005_README.md](EXPERIMENT_005_README.md).
 - **Experiment 006 — 45-degree mitered rectangular frame:** passed in Blender 3.6. All four corners have matching 45-degree miter planes; all four parameters and dimensional accuracy were confirmed by the user. See [EXPERIMENT_006_README.md](EXPERIMENT_006_README.md).
 - **Experiment 007 — Single 90-degree hinge:** passed in Blender 3.6. Both rigid sections were confirmed at 90 degrees; Segment Length, Profile Width, and Profile Depth were tested individually. Both sections update consistently and the shared hinge point remains fixed. Square-cut ends are intentional at this kinematic-prototype stage; physical joint design is deferred. See [EXPERIMENT_007_README.md](EXPERIMENT_007_README.md).
+- **Experiment 008 — Adjustable hinge angle:** script and test plan added; not yet run in Blender. The moving segment should rotate around the shared origin as the Hinge Angle input changes from 0 to 90 degrees. See [EXPERIMENT_008_README.md](EXPERIMENT_008_README.md).
 
 ## Experiment 001: dining-table side frame
 
