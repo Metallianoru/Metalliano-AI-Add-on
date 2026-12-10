@@ -342,10 +342,20 @@ def build_group_010(base_group):
         links.new(xr.outputs[0],e.inputs["X"]); links.new(zr.outputs[0],e.inputs["Z"])
         tilt=nodes.new("GeometryNodeTransform"); tilt.label=label+" tilt around corner pivot"; tilt.location=(-150,y)
         links.new(inst.outputs["Geometry"],tilt.inputs["Geometry"]); links.new(e.outputs["Vector"],tilt.inputs["Rotation"])
-        hw=nodes.new("ShaderNodeMath"); hw.operation="MULTIPLY"; hw.label="Half sidewall width"; hw.location=(-400,y-500)
-        links.new(gi.outputs["Sidewall Width (mm)"],hw.inputs[0]); hw.inputs[1].default_value=0.0005
-        hh=nodes.new("ShaderNodeMath"); hh.operation="MULTIPLY"; hh.label="Half sidewall height"; hh.location=(-400,y-700)
-        links.new(gi.outputs["Sidewall Height (mm)"],hh.inputs[0]); hh.inputs[1].default_value=0.0005
+        # The 009D corner geometry extends outward by half the profile width.
+        # Move each pivot inward by that amount so Width/Height describe the
+        # finished outside dimensions of the complete sidewall.
+        half_profile=nodes.new("ShaderNodeMath"); half_profile.operation="MULTIPLY"
+        half_profile.label="Half profile width — outside dimension correction"; half_profile.location=(-400,y-900)
+        links.new(gi.outputs["Profile Width (mm)"],half_profile.inputs[0]); half_profile.inputs[1].default_value=0.0005
+        hw_sub=nodes.new("ShaderNodeMath"); hw_sub.operation="SUBTRACT"; hw_sub.label="Width minus profile allowance"; hw_sub.location=(-150,y-500)
+        links.new(gi.outputs["Sidewall Width (mm)"],hw_sub.inputs[0]); links.new(half_profile.outputs[0],hw_sub.inputs[1])
+        hw=nodes.new("ShaderNodeMath"); hw.operation="MULTIPLY"; hw.label="Half outside width to pivot"; hw.location=(50,y-500)
+        links.new(hw_sub.outputs[0],hw.inputs[0]); hw.inputs[1].default_value=0.0005
+        hh_sub=nodes.new("ShaderNodeMath"); hh_sub.operation="SUBTRACT"; hh_sub.label="Height minus profile allowance"; hh_sub.location=(-150,y-700)
+        links.new(gi.outputs["Sidewall Height (mm)"],hh_sub.inputs[0]); links.new(half_profile.outputs[0],hh_sub.inputs[1])
+        hh=nodes.new("ShaderNodeMath"); hh.operation="MULTIPLY"; hh.label="Half outside height to pivot"; hh.location=(50,y-700)
+        links.new(hh_sub.outputs[0],hh.inputs[0]); hh.inputs[1].default_value=0.0005
         tx=nodes.new("ShaderNodeMath"); tx.operation="MULTIPLY"; tx.location=(-150,y-500)
         links.new(hw.outputs[0],tx.inputs[0]); tx.inputs[1].default_value=txs
         tz=nodes.new("ShaderNodeMath"); tz.operation="MULTIPLY"; tz.location=(-150,y-700)
