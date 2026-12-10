@@ -364,32 +364,7 @@ def build_group_010(base_group):
         links.new(tx.outputs[0],pos.inputs["X"]); links.new(tz.outputs[0],pos.inputs["Z"])
         place=nodes.new("GeometryNodeTransform"); place.label=label+" mirror and place"; place.location=(350,y)
         links.new(tilt.outputs["Geometry"],place.inputs["Geometry"]); place.inputs["Scale"].default_value=(sx,1.0,sz)
-        links.new(pos.outputs["Vector"],place.inputs["Translation"])
-
-        # Keep each quadrant inside its own global X/Z half-space.
-        # The two inner faces of this large box lie exactly on X=0 and Z=0,
-        # trimming the inward-running members at the object center axes.
-        clip_size=nodes.new("GeometryNodeMeshCube")
-        clip_size.label=label+" center-axis clipping region"
-        clip_size.location=(550,y-300)
-        clip_size.inputs["Size"].default_value=(10.0,10.0,10.0)
-        clip_transform=nodes.new("GeometryNodeTransform")
-        clip_transform.label=label+" clipping region — quadrant"
-        clip_transform.location=(750,y-300)
-        links.new(clip_size.outputs["Mesh"],clip_transform.inputs["Geometry"])
-        clip_transform.inputs["Translation"].default_value=(txs*5.0,0.0,tzs*5.0)
-
-        clip=nodes.new("GeometryNodeMeshBoolean")
-        clip.operation="INTERSECT"
-        clip.label=label+" trim at center axes"
-        clip.location=(1100,y)
-        try:
-            clip.solver="EXACT"
-        except Exception:
-            pass
-        links.new(place.outputs["Geometry"],clip.inputs["Mesh 1"])
-        links.new(clip_transform.outputs["Geometry"],clip.inputs["Mesh 2"])
-        links.new(clip.outputs["Mesh"],join.inputs["Geometry"])
+        links.new(pos.outputs["Vector"],place.inputs["Translation"]); links.new(place.outputs["Geometry"],join.inputs["Geometry"])
     links.new(join.outputs["Geometry"],go.inputs["Geometry"])
     return group
 
