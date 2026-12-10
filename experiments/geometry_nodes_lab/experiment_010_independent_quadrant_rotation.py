@@ -1,4 +1,5 @@
-# Metalliano Geometry Nodes Lab — Experiment 010D
+# Metalliano Geometry Nodes Lab — Experiment 010E
+# Stage E: dynamically extend horizontal cross-members as their Z tilt increases.
 # Blender 3.6+. Run from Blender Text Editor.
 # Stage D: optional hollow four-wall profiles, extended inward and Boolean-trimmed.
 # Standalone experiment: does not modify the production add-on.
@@ -7,7 +8,7 @@ import bpy
 import math
 
 OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009D"
-GROUP = "Metalliano | Welded Miter Joint | GN Lab 010D Base"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 010E Base"
 
 
 def math_node(nodes, links, operation, label, location, input_a, value_b):
@@ -81,6 +82,10 @@ def build_group():
         socket.max_value = maximum
     hollow_socket = group.inputs.new("NodeSocketBool", "Полая модель")
     hollow_socket.default_value = False
+    extra_socket = group.inputs.new("NodeSocketFloat", "Crossmember extra extension (mm)")
+    extra_socket.default_value = 0.0
+    extra_socket.min_value = 0.0
+    extra_socket.max_value = 3000.0
     group.outputs.new("NodeSocketGeometry", "Geometry")
     group.outputs.new("NodeSocketGeometry", "Fixed member")
     group.outputs.new("NodeSocketGeometry", "Moving member")
@@ -121,12 +126,16 @@ def build_group():
                                 (-500, -850), half_profile_width, tan_half_angle)
     extension = math_node(nodes, links, "ADD", "Extension plus Boolean margin",
                           (-250, -850), extension_base, 0.002)
+    fixed_extra_m = math_node(nodes, links, "MULTIPLY", "Dynamic crossmember extension mm to metres",
+                              (-250, -1050), gi.outputs["Crossmember extra extension (mm)"], 0.001)
+    fixed_extension = math_node(nodes, links, "ADD", "Base miter allowance plus dynamic extension",
+                                (0, -1050), extension, fixed_extra_m)
     extended_fixed_length = math_node(nodes, links, "ADD", "Extended horizontal stock length",
-                                      (0, -850), fixed_length, extension)
+                                      (0, -850), fixed_length, fixed_extension)
     extended_moving_length = math_node(nodes, links, "ADD", "Extended vertical stock length",
                                        (0, -1050), moving_length, extension)
     fixed_center_distance = math_node(nodes, links, "SUBTRACT", "Horizontal centre minus extension",
-                                      (250, -850), fixed_length, extension)
+                                      (250, -850), fixed_length, fixed_extension)
     fixed_center_distance = math_node(nodes, links, "MULTIPLY", "Horizontal stock centre distance",
                                       (500, -850), fixed_center_distance, 0.5)
     moving_center_distance = math_node(nodes, links, "SUBTRACT", "Vertical centre minus extension",
@@ -308,8 +317,8 @@ def build_group():
 
 
  
-OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010D"
-GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010D"
+OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010E"
+GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010E"
 
 def build_group_010(base_group):
     old=bpy.data.node_groups.get(GROUP_010)
@@ -342,6 +351,36 @@ def build_group_010(base_group):
         links.new(gi.outputs[label+" — наклон X (deg)"],xr.inputs[0]); xr.inputs[1].default_value=math.pi/180.0
         zr=nodes.new("ShaderNodeMath"); zr.operation="MULTIPLY"; zr.label=label+" Z radians"; zr.location=(-650,y-300)
         links.new(gi.outputs[label+" — наклон Z (deg)"],zr.inputs[0]); zr.inputs[1].default_value=math.pi/180.0
+
+        # Dynamic horizontal stock compensation: d * (sec(abs(angle)) - 1).
+        abs_z=nodes.new("ShaderNodeMath"); abs_z.operation="ABSOLUTE"
+        abs_z.label=label+" absolute Z tilt"; abs_z.location=(-400,y-350)
+        links.new(gi.outputs[label+" — наклон Z (deg)"],abs_z.inputs[0])
+        abs_z_rad=nodes.new("ShaderNodeMath"); abs_z_rad.operation="MULTIPLY"
+        abs_z_rad.label=label+" absolute Z tilt radians"; abs_z_rad.location=(-200,y-350)
+        links.new(abs_z.outputs[0],abs_z_rad.inputs[0]); abs_z_rad.inputs[1].default_value=math.pi/180.0
+        cos_z=nodes.new("ShaderNodeMath"); cos_z.operation="COSINE"
+        cos_z.label=label+" cosine of Z tilt"; cos_z.location=(0,y-350)
+        links.new(abs_z_rad.outputs[0],cos_z.inputs[0])
+        sec_z=nodes.new("ShaderNodeMath"); sec_z.operation="DIVIDE"
+        sec_z.label=label+" secant of Z tilt"; sec_z.location=(200,y-350)
+        sec_z.inputs[0].default_value=1.0; links.new(cos_z.outputs[0],sec_z.inputs[1])
+        sec_minus_one=nodes.new("ShaderNodeMath"); sec_minus_one.operation="SUBTRACT"
+        sec_minus_one.label=label+" secant minus one"; sec_minus_one.location=(400,y-350)
+        links.new(sec_z.outputs[0],sec_minus_one.inputs[0]); sec_minus_one.inputs[1].default_value=1.0
+        span_sub=nodes.new("ShaderNodeMath"); span_sub.operation="SUBTRACT"
+        span_sub.label=label+" outside width minus profile width"; span_sub.location=(0,y-550)
+        links.new(gi.outputs["Sidewall Width (mm)"],span_sub.inputs[0])
+        links.new(gi.outputs["Profile Width (mm)"],span_sub.inputs[1])
+        half_span=nodes.new("ShaderNodeMath"); half_span.operation="MULTIPLY"
+        half_span.label=label+" pivot-to-centre distance mm"; half_span.location=(200,y-550)
+        links.new(span_sub.outputs[0],half_span.inputs[0]); half_span.inputs[1].default_value=0.5
+        dynamic_extension=nodes.new("ShaderNodeMath"); dynamic_extension.operation="MULTIPLY"
+        dynamic_extension.label=label+" dynamic crossmember extension mm"; dynamic_extension.location=(600,y-450)
+        links.new(half_span.outputs[0],dynamic_extension.inputs[0])
+        links.new(sec_minus_one.outputs[0],dynamic_extension.inputs[1])
+        links.new(dynamic_extension.outputs[0],inst.inputs["Crossmember extra extension (mm)"])
+
         e=nodes.new("ShaderNodeCombineXYZ"); e.label=label+" local tilt"; e.location=(-400,y-100)
         links.new(xr.outputs[0],e.inputs["X"]); links.new(zr.outputs[0],e.inputs["Z"])
         # Keep the horizontal and vertical members as separate geometry streams.
@@ -377,7 +416,7 @@ def build_group_010(base_group):
         links.new(tilt_moving.outputs["Geometry"],place_moving.inputs["Geometry"]); place_moving.inputs["Scale"].default_value=(sx,1.0,sz)
         links.new(pos.outputs["Vector"],place_moving.inputs["Translation"])
 
-        # 010D: adapt the lower central miter plane to the average Z tilt
+        # 010E: adapt the lower central miter plane to the average Z tilt
         # of Q1 and Q2. The plane passes through the sidewall centre.
         # X tilt rolls the profile around its longitudinal axis and does
         # not change the centre-cut normal.
@@ -442,10 +481,10 @@ def main():
     node_group=build_group_010(base_group)
     mesh=bpy.data.meshes.new(OBJ_010+"_Mesh")
     obj=bpy.data.objects.new(OBJ_010,mesh); bpy.context.collection.objects.link(obj)
-    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010D","NODES"); mod.node_group=node_group
+    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010E","NODES"); mod.node_group=node_group
     for selected in list(bpy.context.selected_objects): selected.select_set(False)
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    print("GN Lab 010D ready: lower horizontal cross-members use an adaptive miter plane based on half the Q1-minus-Q2 Z tilt difference; vertical posts remain untouched.")
+    print("GN Lab 010E ready: horizontal cross-members receive dynamic length compensation from their absolute Z tilt; vertical members retain the 010D behaviour.")
     print("Test the lower central joint first at zero tilt. The adaptive plane passes through the sidewall centre and accounts for the Q2 X mirror. This is an isolated first-pair test.")
 
 main()
