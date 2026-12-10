@@ -1,6 +1,6 @@
 # Metalliano Geometry Nodes Lab — Experiment 009D
 # Blender 3.6+. Run from Blender Text Editor.
-# Stage C: extend both stock profiles inward, then Boolean-trim complementary miter faces.
+# Stage D: optional hollow four-wall profiles, extended inward and Boolean-trimmed.
 # Standalone experiment: does not modify the production add-on.
 
 import bpy
@@ -180,7 +180,6 @@ def build_group():
         return o
 
     fixed_cube = nodes.new("GeometryNodeMeshCube")
-    fixed_cube = nodes.new("GeometryNodeMeshCube")
     fixed_cube.label = "FIXED — source profile"
     fixed_cube.location = (-450, 650)
     links.new(profile_size, fixed_cube.inputs["Size"])
@@ -296,7 +295,9 @@ def main():
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
 
-    print("Metalliano GN Lab 009D ready. Solid/hollow switch and wall thickness input enabled.")
+    print("Metalliano GN Lab 009D ready.")
+    print("Solid/hollow switch and wall thickness input are enabled.")
+    print("Hollow mode uses four wall plates with open ends.")
     print("Both source profiles are extended inward by width/(2*tan(angle/2)) plus 2 mm.")
     print("The original far ends remain at their 009A positions.")
     print("Two Boolean differences trim complementary miter faces.")
