@@ -68,7 +68,8 @@ def build_group():
 
     group = bpy.data.node_groups.new(GROUP, "GeometryNodeTree")
     for name, default, minimum, maximum in (
-        ("Segment Length (mm)", 700.0, 100.0, 1400.0),
+        ("Sidewall Width (mm)", 1200.0, 200.0, 3000.0),
+        ("Sidewall Height (mm)", 800.0, 200.0, 2400.0),
         ("Profile Width (mm)", 80.0, 20.0, 200.0),
         ("Profile Depth (mm)", 60.0, 20.0, 200.0),
         ("Joint Angle (deg)", 90.0, 15.0, 165.0),
@@ -88,18 +89,21 @@ def build_group():
     go = nodes.new("NodeGroupOutput")
     go.location = (1800, 100)
 
-    length = math_node(nodes, links, "MULTIPLY", "Length mm to metres",
-                       (-1250, 650), gi.outputs["Segment Length (mm)"], 0.001)
+    side_width = math_node(nodes, links, "MULTIPLY", "Sidewall width mm to metres",
+                           (-1250, 650), gi.outputs["Sidewall Width (mm)"], 0.001)
+    side_height = math_node(nodes, links, "MULTIPLY", "Sidewall height mm to metres",
+                            (-1250, 500), gi.outputs["Sidewall Height (mm)"], 0.001)
+    fixed_length = math_node(nodes, links, "MULTIPLY", "Half horizontal side length",
+                             (-1000, 650), side_width, 0.5)
+    moving_length = math_node(nodes, links, "MULTIPLY", "Half vertical side length",
+                              (-1000, 500), side_height, 0.5)
     depth = math_node(nodes, links, "MULTIPLY", "Depth mm to metres",
                       (-1250, 450), gi.outputs["Profile Depth (mm)"], 0.001)
     width = math_node(nodes, links, "MULTIPLY", "Width mm to metres",
                       (-1250, 250), gi.outputs["Profile Width (mm)"], 0.001)
     wall = math_node(nodes, links, "MULTIPLY", "Wall thickness mm to metres",
                      (-1250, 50), gi.outputs["Wall Thickness (mm)"], 0.001)
-    half_length = math_node(nodes, links, "MULTIPLY", "Half finished length",
-                            (-1000, 650), length, 0.5)
-
-    angle = math_node(nodes, links, "MULTIPLY", "Degrees to radians",
+     angle = math_node(nodes, links, "MULTIPLY", "Degrees to radians",
                       (-1250, -100), gi.outputs["Joint Angle (deg)"], math.pi / 180.0)
 
     # Extend stock backward along each member axis. The miter plane's
@@ -115,12 +119,18 @@ def build_group():
                                 (-500, -850), half_profile_width, tan_half_angle)
     extension = math_node(nodes, links, "ADD", "Extension plus Boolean margin",
                           (-250, -850), extension_base, 0.002)
-    extended_length = math_node(nodes, links, "ADD", "Extended stock length",
-                                (0, -850), length, extension)
-    center_distance = math_node(nodes, links, "SUBTRACT", "Finished centre minus half extension",
-                                (250, -850), length, extension)
-    center_distance = math_node(nodes, links, "MULTIPLY", "Extended stock centre distance",
-                                 (500, -850), center_distance, 0.5)
+    extended_fixed_length = math_node(nodes, links, "ADD", "Extended horizontal stock length",
+                                      (0, -850), fixed_length, extension)
+    extended_moving_length = math_node(nodes, links, "ADD", "Extended vertical stock length",
+                                       (0, -1050), moving_length, extension)
+    fixed_center_distance = math_node(nodes, links, "SUBTRACT", "Horizontal centre minus extension",
+                                      (250, -850), fixed_length, extension)
+    fixed_center_distance = math_node(nodes, links, "MULTIPLY", "Horizontal stock centre distance",
+                                      (500, -850), fixed_center_distance, 0.5)
+    moving_center_distance = math_node(nodes, links, "SUBTRACT", "Vertical centre minus extension",
+                                       (250, -1050), moving_length, extension)
+    moving_center_distance = math_node(nodes, links, "MULTIPLY", "Vertical stock centre distance",
+                                       (500, -1050), moving_center_distance, 0.5)
     negative_angle = math_node(nodes, links, "MULTIPLY", "Moving member Y rotation",
                                (-1000, -100), angle, -1.0)
     cosine = math_node(nodes, links, "COSINE", "Moving centre X factor",
@@ -128,17 +138,19 @@ def build_group():
     sine = math_node(nodes, links, "SINE", "Moving centre Z factor",
                      (-1000, -500), angle, 1.0)
     moving_x = math_node(nodes, links, "MULTIPLY", "Moving centre X",
-                         (-750, -300), center_distance, cosine)
+                         (-750, -300), moving_center_distance, cosine)
     moving_z = math_node(nodes, links, "MULTIPLY", "Moving centre Z",
-                         (-750, -500), center_distance, sine)
+                         (-750, -500), moving_center_distance, sine)
 
-    profile_size = vector_node(nodes, links, "Extended stock dimensions (X=length, Y=depth, Z=width)",
-                               (-500, 500), extended_length, depth, width)
+    fixed_profile_size = vector_node(nodes, links, "Horizontal stock dimensions",
+                                     (-500, 500), extended_fixed_length, depth, width)
+    moving_profile_size = vector_node(nodes, links, "Vertical stock dimensions",
+                                      (-500, 250), extended_moving_length, depth, width)
 
     # Hollow section: one continuous shell created by subtracting an
     # oversized inner prism from the outer prism. Both ends remain open.
     # This avoids four separate wall meshes with coincident boundary faces.
-    def make_hollow(label, x, y):
+    def make_hollow(label, member_length, x, y):
         two_t = math_node(nodes, links, "MULTIPLY", label + " 2t",
                           (x, y-700), wall, 2.0)
         inner_width = math_node(nodes, links, "SUBTRACT", label + " inner width",
@@ -146,10 +158,10 @@ def build_group():
         inner_depth = math_node(nodes, links, "SUBTRACT", label + " inner depth",
                                 (x+220, y-900), depth, two_t)
         inner_length = math_node(nodes, links, "ADD", label + " open-end cutter length",
-                                 (x+220, y-1100), extended_length, 0.004)
+                                 (x+220, y-1100), member_length, 0.004)
 
         outer_size = vector_node(nodes, links, label + " outer dimensions",
-                                 (x+440, y+100), extended_length, depth, width)
+                                 (x+440, y+100), member_length, depth, width)
         inner_size = vector_node(nodes, links, label + " inner dimensions",
                                  (x+440, y-300), inner_length, inner_depth, inner_width)
 
@@ -193,13 +205,13 @@ def build_group():
     fixed_cube = nodes.new("GeometryNodeMeshCube")
     fixed_cube.label = "FIXED — source profile"
     fixed_cube.location = (-450, 650)
-    links.new(profile_size, fixed_cube.inputs["Size"])
+    links.new(fixed_profile_size, fixed_cube.inputs["Size"])
     fixed_translation = vector_node(nodes, links, "Fixed stock centre; far end unchanged",
-                                     (-450, 450), center_distance)
+                                     (-450, 450), fixed_center_distance)
     fixed_transform = nodes.new("GeometryNodeTransform")
     fixed_transform.label = "Fixed member — translation only"
     fixed_transform.location = (-200, 650)
-    fixed_hollow = make_hollow("FIXED hollow stock", -300, 1800)
+    fixed_hollow = make_hollow("FIXED hollow stock", extended_fixed_length, -300, 1800)
     fixed_source = choose_profile("FIXED", fixed_cube.outputs["Mesh"], fixed_hollow, -100, 900)
     links.new(fixed_source, fixed_transform.inputs["Geometry"])
     links.new(fixed_translation, fixed_transform.inputs["Translation"])
@@ -207,7 +219,7 @@ def build_group():
     moving_cube = nodes.new("GeometryNodeMeshCube")
     moving_cube.label = "MOVING — source profile"
     moving_cube.location = (-450, -100)
-    links.new(profile_size, moving_cube.inputs["Size"])
+    links.new(moving_profile_size, moving_cube.inputs["Size"])
     moving_translation = vector_node(nodes, links, "Moving centre from common origin",
                                      (-450, -300), moving_x, None, moving_z)
     moving_rotation = vector_node(nodes, links, "Rotation only around Y",
@@ -215,7 +227,7 @@ def build_group():
     moving_transform = nodes.new("GeometryNodeTransform")
     moving_transform.label = "Moving member — rotate then place at pivot"
     moving_transform.location = (-200, -100)
-    moving_hollow = make_hollow("MOVING hollow stock", -300, -2200)
+    moving_hollow = make_hollow("MOVING hollow stock", extended_moving_length, -300, -2200)
     moving_source = choose_profile("MOVING", moving_cube.outputs["Mesh"], moving_hollow, -100, -100)
     links.new(moving_source, moving_transform.inputs["Geometry"])
     links.new(moving_rotation, moving_transform.inputs["Rotation"])
@@ -242,10 +254,12 @@ def build_group():
     nz = math_node(nodes, links, "MULTIPLY", "Miter normal Z",
                    (0, -950), nz_sine, -1.0)
 
+    cutter_basis = math_node(nodes, links, "ADD", "Combined cutter span basis",
+                             (-1000, -1100), extended_fixed_length, extended_moving_length)
     cutter_depth = math_node(nodes, links, "MULTIPLY", "Cutter depth",
-                             (-1000, -1100), extended_length, 2.0)
+                             (-750, -1100), cutter_basis, 2.0)
     cutter_span = math_node(nodes, links, "MULTIPLY", "Cutter span",
-                            (-1000, -1300), extended_length, 4.0)
+                            (-750, -1300), cutter_basis, 4.0)
     cutter_size = vector_node(nodes, links, "Half-space prism dimensions",
                               (-500, -1150), cutter_depth, cutter_span, cutter_span)
     half_cutter_depth = math_node(nodes, links, "MULTIPLY", "Half cutter depth",
@@ -289,146 +303,72 @@ def build_group():
     return group
 
 
-
-# ---------------------------------------------------------------------------
-# Experiment 010 — four independent quadrants
-# The proven 009D quarter geometry is instantiated four times. Each instance
-# is first placed in its quadrant around the common Y axis, then receives
-# independent X/Z tilt controls.
-# ---------------------------------------------------------------------------
-
+ 
 OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010"
 GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010"
 
-
 def build_group_010(base_group):
-    old = bpy.data.node_groups.get(GROUP_010)
-    if old:
-        bpy.data.node_groups.remove(old, do_unlink=True)
-
-    group = bpy.data.node_groups.new(GROUP_010, "GeometryNodeTree")
-    common = (
-        ("Segment Length (mm)", 700.0, 100.0, 1400.0),
-        ("Profile Width (mm)", 80.0, 20.0, 200.0),
-        ("Profile Depth (mm)", 60.0, 20.0, 200.0),
-        ("Joint Angle (deg)", 90.0, 15.0, 165.0),
-        ("Wall Thickness (mm)", 4.0, 1.0, 8.0),
-    )
-    for name, default, minimum, maximum in common:
-        s = group.inputs.new("NodeSocketFloat", name)
-        s.default_value, s.min_value, s.max_value = default, minimum, maximum
-    hollow = group.inputs.new("NodeSocketBool", "Полая модель")
-    hollow.default_value = False
-
-    quadrant_names = (
-        ("Q1 +X / +Z", 0.0),
-        ("Q2 +X / -Z", 90.0),
-        ("Q3 -X / -Z", 180.0),
-        ("Q4 -X / +Z", 270.0),
-    )
-    for label, _ in quadrant_names:
-        for axis in ("X", "Z"):
-            s = group.inputs.new("NodeSocketFloat", label + " — наклон " + axis + " (deg)")
-            s.default_value = 0.0
-            s.min_value = -90.0
-            s.max_value = 90.0
-    group.outputs.new("NodeSocketGeometry", "Geometry")
-
-    nodes, links = group.nodes, group.links
-    gi = nodes.new("NodeGroupInput")
-    gi.location = (-1200, 0)
-    go = nodes.new("NodeGroupOutput")
-    go.location = (1900, 0)
-    join = nodes.new("GeometryNodeJoinGeometry")
-    join.label = "Four independently controlled quadrants"
-    join.location = (1650, 0)
-
-    common_names = [x[0] for x in common] + ["Полая модель"]
-
-    for index, (label, quadrant_degrees) in enumerate(quadrant_names):
-        y = 1050 - index * 700
-
-        # A separate 009D group instance preserves the validated hollow
-        # profile and miter construction without changing its node logic.
-        instance = nodes.new("GeometryNodeGroup")
-        instance.node_tree = base_group
-        instance.label = label + " — proven 009D quarter"
-        instance.location = (-850, y)
-        for name in common_names:
-            source_socket = gi.outputs.get(name)
-            target_socket = instance.inputs.get(name)
-            if source_socket is None or target_socket is None:
-                raise RuntimeError("009D interface socket missing: " + name)
-            links.new(source_socket, target_socket)
-
-        quadrant = nodes.new("GeometryNodeTransform")
-        quadrant.label = label + " — quadrant placement around Y"
-        quadrant.location = (-500, y)
-        links.new(instance.outputs["Geometry"], quadrant.inputs["Geometry"])
-        quadrant.inputs["Rotation"].default_value = (
-            0.0, math.radians(quadrant_degrees), 0.0
-        )
-
-        x_input_name = label + " — наклон X (deg)"
-        z_input_name = label + " — наклон Z (deg)"
-        x_rad = nodes.new("ShaderNodeMath")
-        x_rad.operation = "MULTIPLY"
-        x_rad.label = label + " — X degrees to radians"
-        x_rad.location = (-250, y - 100)
-        links.new(gi.outputs[x_input_name], x_rad.inputs[0])
-        x_rad.inputs[1].default_value = math.pi / 180.0
-
-        z_rad = nodes.new("ShaderNodeMath")
-        z_rad.operation = "MULTIPLY"
-        z_rad.label = label + " — Z degrees to radians"
-        z_rad.location = (-250, y - 300)
-        links.new(gi.outputs[z_input_name], z_rad.inputs[0])
-        z_rad.inputs[1].default_value = math.pi / 180.0
-
-        euler = nodes.new("ShaderNodeCombineXYZ")
-        euler.label = label + " — independent X/Z tilt"
-        euler.location = (0, y - 100)
-        links.new(x_rad.outputs[0], euler.inputs["X"])
-        links.new(z_rad.outputs[0], euler.inputs["Z"])
-
-        tilt = nodes.new("GeometryNodeTransform")
-        tilt.label = label + " — tilt around common origin"
-        tilt.location = (300, y)
-        links.new(quadrant.outputs["Geometry"], tilt.inputs["Geometry"])
-        links.new(euler.outputs["Vector"], tilt.inputs["Rotation"])
-        links.new(tilt.outputs["Geometry"], join.inputs["Geometry"])
-
-    links.new(join.outputs["Geometry"], go.inputs["Geometry"])
+    old=bpy.data.node_groups.get(GROUP_010)
+    if old: bpy.data.node_groups.remove(old,do_unlink=True)
+    group=bpy.data.node_groups.new(GROUP_010,"GeometryNodeTree")
+    for name,default,minimum,maximum in (
+        ("Sidewall Width (mm)",1200.0,200.0,3000.0),
+        ("Sidewall Height (mm)",800.0,200.0,2400.0),
+        ("Profile Width (mm)",80.0,20.0,200.0),
+        ("Profile Depth (mm)",60.0,20.0,200.0),
+        ("Joint Angle (deg)",90.0,15.0,165.0),
+        ("Wall Thickness (mm)",4.0,1.0,8.0)):
+        q=group.inputs.new("NodeSocketFloat",name); q.default_value=default; q.min_value=minimum; q.max_value=maximum
+    q=group.inputs.new("NodeSocketBool","Полая модель"); q.default_value=False
+    quads=(("Q1 bottom-left",1,1,-1,-1),("Q2 bottom-right",-1,1,1,-1),("Q3 top-right",-1,-1,1,1),("Q4 top-left",1,-1,-1,1))
+    for label,*_ in quads:
+        for axis in ("X","Z"):
+            q=group.inputs.new("NodeSocketFloat",label+" — наклон "+axis+" (deg)"); q.default_value=0.0; q.min_value=-90.0; q.max_value=90.0
+    group.outputs.new("NodeSocketGeometry","Geometry")
+    nodes,links=group.nodes,group.links
+    gi=nodes.new("NodeGroupInput"); gi.location=(-1200,0)
+    go=nodes.new("NodeGroupOutput"); go.location=(1900,0)
+    join=nodes.new("GeometryNodeJoinGeometry"); join.label="Four corners — rectangular sidewall"; join.location=(1650,0)
+    common=("Sidewall Width (mm)","Sidewall Height (mm)","Profile Width (mm)","Profile Depth (mm)","Joint Angle (deg)","Wall Thickness (mm)","Полая модель")
+    for i,(label,sx,sz,txs,tzs) in enumerate(quads):
+        y=1050-i*700
+        inst=nodes.new("GeometryNodeGroup"); inst.node_tree=base_group; inst.label=label+" — 009D corner"; inst.location=(-900,y)
+        for name in common: links.new(gi.outputs[name],inst.inputs[name])
+        xr=nodes.new("ShaderNodeMath"); xr.operation="MULTIPLY"; xr.label=label+" X radians"; xr.location=(-650,y-100)
+        links.new(gi.outputs[label+" — наклон X (deg)"],xr.inputs[0]); xr.inputs[1].default_value=math.pi/180.0
+        zr=nodes.new("ShaderNodeMath"); zr.operation="MULTIPLY"; zr.label=label+" Z radians"; zr.location=(-650,y-300)
+        links.new(gi.outputs[label+" — наклон Z (deg)"],zr.inputs[0]); zr.inputs[1].default_value=math.pi/180.0
+        e=nodes.new("ShaderNodeCombineXYZ"); e.label=label+" local tilt"; e.location=(-400,y-100)
+        links.new(xr.outputs[0],e.inputs["X"]); links.new(zr.outputs[0],e.inputs["Z"])
+        tilt=nodes.new("GeometryNodeTransform"); tilt.label=label+" tilt around corner pivot"; tilt.location=(-150,y)
+        links.new(inst.outputs["Geometry"],tilt.inputs["Geometry"]); links.new(e.outputs["Vector"],tilt.inputs["Rotation"])
+        hw=nodes.new("ShaderNodeMath"); hw.operation="MULTIPLY"; hw.label="Half sidewall width"; hw.location=(-400,y-500)
+        links.new(gi.outputs["Sidewall Width (mm)"],hw.inputs[0]); hw.inputs[1].default_value=0.0005
+        hh=nodes.new("ShaderNodeMath"); hh.operation="MULTIPLY"; hh.label="Half sidewall height"; hh.location=(-400,y-700)
+        links.new(gi.outputs["Sidewall Height (mm)"],hh.inputs[0]); hh.inputs[1].default_value=0.0005
+        tx=nodes.new("ShaderNodeMath"); tx.operation="MULTIPLY"; tx.location=(-150,y-500)
+        links.new(hw.outputs[0],tx.inputs[0]); tx.inputs[1].default_value=txs
+        tz=nodes.new("ShaderNodeMath"); tz.operation="MULTIPLY"; tz.location=(-150,y-700)
+        links.new(hh.outputs[0],tz.inputs[0]); tz.inputs[1].default_value=tzs
+        pos=nodes.new("ShaderNodeCombineXYZ"); pos.label=label+" corner pivot position"; pos.location=(100,y-550)
+        links.new(tx.outputs[0],pos.inputs["X"]); links.new(tz.outputs[0],pos.inputs["Z"])
+        place=nodes.new("GeometryNodeTransform"); place.label=label+" mirror and place"; place.location=(350,y)
+        links.new(tilt.outputs["Geometry"],place.inputs["Geometry"]); place.inputs["Scale"].default_value=(sx,1.0,sz)
+        links.new(pos.outputs["Vector"],place.inputs["Translation"]); links.new(place.outputs["Geometry"],join.inputs["Geometry"])
+    links.new(join.outputs["Geometry"],go.inputs["Geometry"])
     return group
 
-
 def main():
-    old = bpy.data.objects.get(OBJ_010)
-    if old:
-        bpy.data.objects.remove(old, do_unlink=True)
-
-    # Rebuild the validated 009D node group as the reusable quarter source.
-    base_group = build_group()
-    node_group = build_group_010(base_group)
-
-    mesh = bpy.data.meshes.new(OBJ_010 + "_Mesh")
-    obj = bpy.data.objects.new(OBJ_010, mesh)
-    bpy.context.collection.objects.link(obj)
-    modifier = obj.modifiers.new("Metalliano Quadrant Rotation 010", "NODES")
-    modifier.node_group = node_group
-
-    for selected in list(bpy.context.selected_objects):
-        selected.select_set(False)
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-
-    print("Metalliano GN Lab 010 ready.")
-    print("Four independent 009D quarter instances created.")
-    print("Each quadrant has independent X and Z tilt controls.")
-    print("Quadrant placement is around the shared Y axis.")
-    print("All tilt rotations are applied around the common origin.")
-    print("Start with all eight tilt values at 0 degrees.")
-    print("Then change one control at a time and inspect the other quadrants.")
-
+    old=bpy.data.objects.get(OBJ_010)
+    if old: bpy.data.objects.remove(old,do_unlink=True)
+    base_group=build_group()
+    node_group=build_group_010(base_group)
+    mesh=bpy.data.meshes.new(OBJ_010+"_Mesh")
+    obj=bpy.data.objects.new(OBJ_010,mesh); bpy.context.collection.objects.link(obj)
+    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010","NODES"); mod.node_group=node_group
+    for selected in list(bpy.context.selected_objects): selected.select_set(False)
+    obj.select_set(True); bpy.context.view_layer.objects.active=obj
+    print("GN Lab 010 ready: rectangle width/height, mirrored corners, eight independent tilt controls.")
+    print("At zero tilt the intended result is a closed rectangular sidewall. Inspect this first.")
 
 main()
