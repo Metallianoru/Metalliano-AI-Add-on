@@ -25,11 +25,17 @@ The centreline directions are:
 
 The common miter plane passes through the shared origin and has a normal parallel to u1 − u2. The fixed member is intersected with the positive half-space; the moving member is intersected with the negative half-space. Both Boolean intersections use the same plane.
 
+## Experiment stages
+
+- **009A — placement baseline:** passed. Confirms the two profile axes, common origin, adjustable angle, and fixed-member placement.
+- **009B — first Boolean miter:** script ran in Blender without errors and angle changes rebuilt the geometry. The user observed protruding stock edges at the origin, so this is a partial result, not an accepted joint.
+- **009C — inward stock extension:** adds an angle-aware extension behind the common origin before applying the same complementary Boolean cuts. The extension is calculated as profile_width / (2 × tan(joint_angle / 2)) plus a 2 mm Boolean margin. Both far ends are intended to remain at their original 009A positions.
+
 ## Run
-Open `experiment_009_welded_miter_joint.py` in Blender 3.6 Text Editor and run it. The script creates `METALLIANO_GN_TEST_WELDED_MITER_009`.
+Open `experiment_009c_welded_joint_miter_extended.py` in Blender 3.6 Text Editor and run it. The script creates `METALLIANO_GN_TEST_WELDED_MITER_009C`.
 
 ## Runtime verification status
-**Not yet tested in Blender 3.6.** A successful script run and visual inspection are required before this experiment can be marked passed.
+**009C is not yet tested in Blender 3.6.** A successful script run and visual inspection are required before this stage can be marked passed.
 
 ## First test sequence
 1. Run the script and confirm that it completes without errors.
