@@ -128,10 +128,10 @@ def build_group():
                                   (-500, -850), four_length, value_b=0.5)
     # Use a long cube whose local X axis is the plane normal.
     cutter_size_fixed = vector_node(nodes, links, "Fixed half-space dimensions",
-                                    (-250, -750), cutter_half_depth,
+                                    (-250, -750), four_length,
                                     four_length, four_length)
     cutter_size_moving = vector_node(nodes, links, "Moving half-space dimensions",
-                                     (-250, -950), cutter_half_depth,
+                                     (-250, -950), four_length,
                                      four_length, four_length)
 
     fixed_cube = nodes.new("GeometryNodeMeshCube")
