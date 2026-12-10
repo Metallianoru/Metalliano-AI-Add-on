@@ -16,10 +16,10 @@ def math_node(nodes, links, operation, label, location, input_a, value_b):
     node.label = label
     node.location = location
     links.new(input_a, node.inputs[0])
-    if hasattr(value_b, "node") and hasattr(value_b, "socket"):
-        links.new(value_b, node.inputs[1])
-    else:
+    if isinstance(value_b, (int, float)):
         node.inputs[1].default_value = float(value_b)
+    else:
+        links.new(value_b, node.inputs[1])
     return node.outputs[0]
 
 
