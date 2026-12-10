@@ -72,16 +72,20 @@ def build_group():
                        (-500, -450), angle, 1.0)
     sine = math_node(nodes, links, "SINE", "Pivot offset Z factor",
                      (-500, -650), angle, 1.0)
-    moving_x = math_node(nodes, links, "MULTIPLY", "Moving centre X",
-                         (-250, -400), half_length, 1.0)
-    moving_z = math_node(nodes, links, "MULTIPLY", "Moving centre Z",
-                         (-250, -600), half_length, 1.0)
-    # Multiply the half-length by the trigonometric factors.
-    nodes.get("Moving centre X").inputs[1].default_value = 1.0
-    links.new(cosine, nodes.get("Moving centre X").inputs[1])
-    nodes.get("Moving centre X").inputs[1].default_value = 0.0
-    nodes.get("Moving centre Z").inputs[1].default_value = 0.0
-    links.new(sine, nodes.get("Moving centre Z").inputs[1])
+    moving_x_node = nodes.new("ShaderNodeMath")
+    moving_x_node.operation = "MULTIPLY"
+    moving_x_node.label = "Moving centre X"
+    moving_x_node.location = (-250, -400)
+    links.new(half_length, moving_x_node.inputs[0])
+    links.new(cosine, moving_x_node.inputs[1])
+    moving_x = moving_x_node.outputs[0]
+    moving_z_node = nodes.new("ShaderNodeMath")
+    moving_z_node.operation = "MULTIPLY"
+    moving_z_node.label = "Moving centre Z"
+    moving_z_node.location = (-250, -600)
+    links.new(half_length, moving_z_node.inputs[0])
+    links.new(sine, moving_z_node.inputs[1])
+    moving_z = moving_z_node.outputs[0]
 
     size = vector_node(nodes, links, "Profile dimensions (X=length, Y=depth, Z=width)",
                        (-250, 350), length, depth, width)
