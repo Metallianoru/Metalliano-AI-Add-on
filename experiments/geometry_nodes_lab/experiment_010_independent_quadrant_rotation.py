@@ -377,7 +377,7 @@ def build_group_010(base_group):
         clip_transform.label=label+" clipping region — quadrant"
         clip_transform.location=(750,y-300)
         links.new(clip_size.outputs["Mesh"],clip_transform.inputs["Geometry"])
-        clip_transform.inputs["Translation"].default_value=(sx*5.0,0.0,sz*5.0)
+        clip_transform.inputs["Translation"].default_value=(txs*5.0,0.0,tzs*5.0)
 
         clip=nodes.new("GeometryNodeMeshBoolean")
         clip.operation="INTERSECT"
