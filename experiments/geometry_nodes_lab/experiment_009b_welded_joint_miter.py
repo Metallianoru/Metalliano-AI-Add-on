@@ -139,11 +139,13 @@ def build_group():
     # Its unit direction is (cos(phi), 0, -sin(phi)), phi = 90° - angle/2.
     half_angle = math_node(nodes, links, "MULTIPLY", "Half joint angle",
                            (-1000, -750), gi.outputs["Joint Angle (deg)"], 0.5)
-    phi_deg = math_node(nodes, links, "SUBTRACT", "Miter normal angle",
-                        (-750, -750), None, 0.0)
-    # Rewire the first input and set 90° - angle/2.
-    links.new(half_angle, phi_deg.inputs[1])
-    phi_deg.inputs[0].default_value = 90.0
+    phi_deg_node = nodes.new("ShaderNodeMath")
+    phi_deg_node.operation = "SUBTRACT"
+    phi_deg_node.label = "Miter normal angle (90° - angle/2)"
+    phi_deg_node.location = (-750, -750)
+    phi_deg_node.inputs[0].default_value = 90.0
+    links.new(half_angle, phi_deg_node.inputs[1])
+    phi_deg = phi_deg_node.outputs[0]
     phi_rad = math_node(nodes, links, "MULTIPLY", "Miter normal radians",
                         (-500, -750), phi_deg, math.pi / 180.0)
     nx = math_node(nodes, links, "COSINE", "Miter normal X",
