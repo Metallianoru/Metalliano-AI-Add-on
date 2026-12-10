@@ -347,7 +347,7 @@ def build_group_010(base_group):
         # finished outside dimensions of the complete sidewall.
         profile_allowance=nodes.new("ShaderNodeMath"); profile_allowance.operation="MULTIPLY"
         profile_allowance.label="Full profile width — outside dimension correction"; profile_allowance.location=(-400,y-900)
-        links.new(gi.outputs["Profile Width (mm)"],profile_allowance.inputs[0]); profile_allowance.inputs[1].default_value=0.001
+        links.new(gi.outputs["Profile Width (mm)"],profile_allowance.inputs[0]); profile_allowance.inputs[1].default_value=1.0
         hw_sub=nodes.new("ShaderNodeMath"); hw_sub.operation="SUBTRACT"; hw_sub.label="Width minus full profile allowance"; hw_sub.location=(-150,y-500)
         links.new(gi.outputs["Sidewall Width (mm)"],hw_sub.inputs[0]); links.new(profile_allowance.outputs[0],hw_sub.inputs[1])
         hw=nodes.new("ShaderNodeMath"); hw.operation="MULTIPLY"; hw.label="Half outside width to pivot"; hw.location=(50,y-500)
