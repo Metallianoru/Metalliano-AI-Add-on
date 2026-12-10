@@ -8,7 +8,7 @@ import bpy
 import math
 
 OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009D"
-GROUP = "Metalliano | Welded Miter Joint | GN Lab 010E Base"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 010F Base"
 
 
 def math_node(nodes, links, operation, label, location, input_a, value_b):
@@ -321,8 +321,8 @@ def build_group():
 
 
  
-OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010E"
-GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010E"
+OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010F"
+GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010F"
 
 def build_group_010(base_group):
     old=bpy.data.node_groups.get(GROUP_010)
@@ -355,6 +355,16 @@ def build_group_010(base_group):
         links.new(gi.outputs[label+" — наклон X (deg)"],xr.inputs[0]); xr.inputs[1].default_value=math.pi/180.0
         zr=nodes.new("ShaderNodeMath"); zr.operation="MULTIPLY"; zr.label=label+" Z radians"; zr.location=(-650,y-300)
         links.new(gi.outputs[label+" — наклон Z (deg)"],zr.inputs[0]); zr.inputs[1].default_value=math.pi/180.0
+
+        # Shared pivot-to-centre distance, in millimetres. Define it
+        # before the intersection calculation because that calculation uses it.
+        early_span = nodes.new("ShaderNodeMath"); early_span.operation="SUBTRACT"
+        early_span.label=label+" outside width minus profile width"; early_span.location=(-400,y-1150)
+        links.new(gi.outputs["Sidewall Width (mm)"],early_span.inputs[0])
+        links.new(gi.outputs["Profile Width (mm)"],early_span.inputs[1])
+        half_span = nodes.new("ShaderNodeMath"); half_span.operation="MULTIPLY"
+        half_span.label=label+" pivot-to-centre distance mm"; half_span.location=(-200,y-1150)
+        links.new(early_span.outputs[0],half_span.inputs[0]); half_span.inputs[1].default_value=0.5
 
         # Calculate the two individual reaches to one common intersection.
         # The lower pair uses same-sign input angles; Q2 is mirrored on X.
