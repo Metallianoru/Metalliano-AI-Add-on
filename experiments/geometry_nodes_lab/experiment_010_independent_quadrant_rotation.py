@@ -304,8 +304,8 @@ def build_group():
 
 
  
-OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010"
-GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010"
+OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010A"
+GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010A"
 
 def build_group_010(base_group):
     old=bpy.data.node_groups.get(GROUP_010)
@@ -328,7 +328,7 @@ def build_group_010(base_group):
     nodes,links=group.nodes,group.links
     gi=nodes.new("NodeGroupInput"); gi.location=(-1200,0)
     go=nodes.new("NodeGroupOutput"); go.location=(1900,0)
-    join=nodes.new("GeometryNodeJoinGeometry"); join.label="Four corners — rectangular sidewall"; join.location=(1650,0)
+    join=nodes.new("GeometryNodeJoinGeometry"); join.label="Four corners — rectangular sidewall"; join.location=(1900,0)
     common=("Sidewall Width (mm)","Sidewall Height (mm)","Profile Width (mm)","Profile Depth (mm)","Joint Angle (deg)","Wall Thickness (mm)","Полая модель")
     for i,(label,sx,sz,txs,tzs) in enumerate(quads):
         y=1050-i*700
@@ -364,7 +364,33 @@ def build_group_010(base_group):
         links.new(tx.outputs[0],pos.inputs["X"]); links.new(tz.outputs[0],pos.inputs["Z"])
         place=nodes.new("GeometryNodeTransform"); place.label=label+" mirror and place"; place.location=(350,y)
         links.new(tilt.outputs["Geometry"],place.inputs["Geometry"]); place.inputs["Scale"].default_value=(sx,1.0,sz)
-        links.new(pos.outputs["Vector"],place.inputs["Translation"]); links.new(place.outputs["Geometry"],join.inputs["Geometry"])
+        links.new(pos.outputs["Vector"],place.inputs["Translation"])
+
+        # 010A test: close only the lower central horizontal joint (Q1 + Q2).
+        # At zero tilt, both profiles are cut square at X=0 (90-degree end).
+        # Q1 is on the negative-X side: remove geometry in positive X.
+        # Q2 is on the positive-X side: remove geometry in negative X.
+        if i in (0, 1):
+            cutter=nodes.new("GeometryNodeMeshCube")
+            cutter.label=label+" lower-centre end cutter"
+            cutter.location=(650,y-350)
+            cutter.inputs["Size"].default_value=(10.0,10.0,10.0)
+            cutter_transform=nodes.new("GeometryNodeTransform")
+            cutter_transform.label=label+" centre half-space"
+            cutter_transform.location=(850,y-350)
+            links.new(cutter.outputs["Mesh"],cutter_transform.inputs["Geometry"])
+            cutter_transform.inputs["Translation"].default_value=((5.0 if i==0 else -5.0),0.0,0.0)
+            trim=nodes.new("GeometryNodeMeshBoolean")
+            trim.operation="DIFFERENCE"
+            trim.label=label+" square cut at lower centre"
+            trim.location=(1150,y)
+            try: trim.solver="EXACT"
+            except Exception: pass
+            links.new(place.outputs["Geometry"],trim.inputs["Mesh 1"])
+            links.new(cutter_transform.outputs["Geometry"],trim.inputs["Mesh 2"])
+            links.new(trim.outputs["Mesh"],join.inputs["Geometry"])
+        else:
+            links.new(place.outputs["Geometry"],join.inputs["Geometry"])
     links.new(join.outputs["Geometry"],go.inputs["Geometry"])
     return group
 
@@ -375,10 +401,10 @@ def main():
     node_group=build_group_010(base_group)
     mesh=bpy.data.meshes.new(OBJ_010+"_Mesh")
     obj=bpy.data.objects.new(OBJ_010,mesh); bpy.context.collection.objects.link(obj)
-    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010","NODES"); mod.node_group=node_group
+    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010A","NODES"); mod.node_group=node_group
     for selected in list(bpy.context.selected_objects): selected.select_set(False)
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    print("GN Lab 010 ready: rectangle width/height, mirrored corners, eight independent tilt controls.")
-    print("At zero tilt the intended result is a closed rectangular sidewall. Inspect this first.")
+    print("GN Lab 010A ready: lower central horizontal pair is square-cut at X=0; other central joints remain unchanged.")
+    print("Test the lower central joint first at zero tilt. This is an isolated first-pair test.")
 
 main()
