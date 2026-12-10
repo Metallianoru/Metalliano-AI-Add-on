@@ -1,0 +1,307 @@
+# Metalliano Geometry Nodes Lab — Experiment 009D
+# Blender 3.6+. Run from Blender Text Editor.
+# Stage C: extend both stock profiles inward, then Boolean-trim complementary miter faces.
+# Standalone experiment: does not modify the production add-on.
+
+import bpy
+import math
+
+OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009D"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 009D"
+
+
+def math_node(nodes, links, operation, label, location, input_a, value_b):
+    node = nodes.new("ShaderNodeMath")
+    node.operation = operation
+    node.label = label
+    node.location = location
+    links.new(input_a, node.inputs[0])
+    if isinstance(value_b, (int, float)):
+        node.inputs[1].default_value = float(value_b)
+    else:
+        links.new(value_b, node.inputs[1])
+    return node.outputs[0]
+
+
+def vector_node(nodes, links, label, location, x=None, y=None, z=None):
+    node = nodes.new("ShaderNodeCombineXYZ")
+    node.label = label
+    node.location = location
+    for socket, source in (("X", x), ("Y", y), ("Z", z)):
+        if source is not None:
+            links.new(source, node.inputs[socket])
+    return node.outputs["Vector"]
+
+
+def transformed_cube(nodes, links, label, location, size, rotation, translation):
+    cube = nodes.new("GeometryNodeMeshCube")
+    cube.label = label + " — cutter source"
+    cube.location = location
+    links.new(size, cube.inputs["Size"])
+    transform = nodes.new("GeometryNodeTransform")
+    transform.label = label + " — orient and place"
+    transform.location = (location[0] + 220, location[1])
+    links.new(cube.outputs["Mesh"], transform.inputs["Geometry"])
+    links.new(rotation, transform.inputs["Rotation"])
+    links.new(translation, transform.inputs["Translation"])
+    return transform.outputs["Geometry"]
+
+
+def boolean_difference(nodes, links, label, location, source, cutter):
+    node = nodes.new("GeometryNodeMeshBoolean")
+    node.label = label
+    node.location = location
+    node.operation = "DIFFERENCE"
+    try:
+        node.solver = "EXACT"
+    except Exception:
+        pass
+    links.new(source, node.inputs["Mesh 1"])
+    links.new(cutter, node.inputs["Mesh 2"])
+    return node.outputs["Mesh"]
+
+
+def build_group():
+    old = bpy.data.node_groups.get(GROUP)
+    if old:
+        bpy.data.node_groups.remove(old, do_unlink=True)
+
+    group = bpy.data.node_groups.new(GROUP, "GeometryNodeTree")
+    for name, default, minimum, maximum in (
+        ("Segment Length (mm)", 700.0, 100.0, 1400.0),
+        ("Profile Width (mm)", 80.0, 20.0, 200.0),
+        ("Profile Depth (mm)", 60.0, 20.0, 200.0),
+        ("Joint Angle (deg)", 90.0, 15.0, 165.0),
+        ("Wall Thickness (mm)", 4.0, 1.0, 8.0),
+    ):
+        socket = group.inputs.new("NodeSocketFloat", name)
+        socket.default_value = default
+        socket.min_value = minimum
+        socket.max_value = maximum
+    hollow_socket = group.inputs.new("NodeSocketBool", "Полая модель")
+    hollow_socket.default_value = False
+    group.outputs.new("NodeSocketGeometry", "Geometry")
+
+    nodes, links = group.nodes, group.links
+    gi = nodes.new("NodeGroupInput")
+    gi.location = (-1500, 100)
+    go = nodes.new("NodeGroupOutput")
+    go.location = (1800, 100)
+
+    length = math_node(nodes, links, "MULTIPLY", "Length mm to metres",
+                       (-1250, 650), gi.outputs["Segment Length (mm)"], 0.001)
+    depth = math_node(nodes, links, "MULTIPLY", "Depth mm to metres",
+                      (-1250, 450), gi.outputs["Profile Depth (mm)"], 0.001)
+    width = math_node(nodes, links, "MULTIPLY", "Width mm to metres",
+                      (-1250, 250), gi.outputs["Profile Width (mm)"], 0.001)
+    wall = math_node(nodes, links, "MULTIPLY", "Wall thickness mm to metres",
+                     (-1250, 50), gi.outputs["Wall Thickness (mm)"], 0.001)
+    half_length = math_node(nodes, links, "MULTIPLY", "Half finished length",
+                            (-1000, 650), length, 0.5)
+
+    angle = math_node(nodes, links, "MULTIPLY", "Degrees to radians",
+                      (-1250, -100), gi.outputs["Joint Angle (deg)"], math.pi / 180.0)
+
+    # Extend stock backward along each member axis. The miter plane's
+    # cross-section reach is (profile_width / 2) / tan(angle / 2).
+    # Add 2 mm so the Boolean cutter crosses the complete source envelope.
+    half_angle_rad = math_node(nodes, links, "MULTIPLY", "Half angle radians",
+                               (-1000, -850), angle, 0.5)
+    tan_half_angle = math_node(nodes, links, "TANGENT", "Tan half angle",
+                               (-750, -850), half_angle_rad, 1.0)
+    half_profile_width = math_node(nodes, links, "MULTIPLY", "Half profile width",
+                                   (-1000, -1050), width, 0.5)
+    extension_base = math_node(nodes, links, "DIVIDE", "Required inward extension",
+                                (-500, -850), half_profile_width, tan_half_angle)
+    extension = math_node(nodes, links, "ADD", "Extension plus Boolean margin",
+                          (-250, -850), extension_base, 0.002)
+    extended_length = math_node(nodes, links, "ADD", "Extended stock length",
+                                (0, -850), length, extension)
+    center_distance = math_node(nodes, links, "SUBTRACT", "Finished centre minus half extension",
+                                (250, -850), length, extension)
+    center_distance = math_node(nodes, links, "MULTIPLY", "Extended stock centre distance",
+                                 (500, -850), center_distance, 0.5)
+    negative_angle = math_node(nodes, links, "MULTIPLY", "Moving member Y rotation",
+                               (-1000, -100), angle, -1.0)
+    cosine = math_node(nodes, links, "COSINE", "Moving centre X factor",
+                       (-1000, -300), angle, 1.0)
+    sine = math_node(nodes, links, "SINE", "Moving centre Z factor",
+                     (-1000, -500), angle, 1.0)
+    moving_x = math_node(nodes, links, "MULTIPLY", "Moving centre X",
+                         (-750, -300), center_distance, cosine)
+    moving_z = math_node(nodes, links, "MULTIPLY", "Moving centre Z",
+                         (-750, -500), center_distance, sine)
+
+    profile_size = vector_node(nodes, links, "Extended stock dimensions (X=length, Y=depth, Z=width)",
+                               (-500, 500), extended_length, depth, width)
+
+    # Hollow section: four wall plates, open at both ends.
+    def make_hollow(label, x, y):
+        two_t = math_node(nodes, links, "MULTIPLY", label + " 2t", (x, y-700), wall, 2.0)
+        inner_w = math_node(nodes, links, "SUBTRACT", label + " inner width", (x+220, y-700), width, two_t)
+        hw = math_node(nodes, links, "MULTIPLY", label + " half width", (x, y-900), width, 0.5)
+        hd = math_node(nodes, links, "MULTIPLY", label + " half depth", (x, y-1100), depth, 0.5)
+        ht = math_node(nodes, links, "MULTIPLY", label + " half wall", (x, y-1300), wall, 0.5)
+        zo = math_node(nodes, links, "SUBTRACT", label + " Z offset", (x+220, y-900), hw, ht)
+        yo = math_node(nodes, links, "SUBTRACT", label + " Y offset", (x+220, y-1100), hd, ht)
+        nz = math_node(nodes, links, "MULTIPLY", label + " -Z", (x+440, y-900), zo, -1.0)
+        ny = math_node(nodes, links, "MULTIPLY", label + " -Y", (x+440, y-1100), yo, -1.0)
+        hsize = vector_node(nodes, links, label + " horizontal walls", (x+440,y+100), extended_length, depth, wall)
+        vsize = vector_node(nodes, links, label + " side walls", (x+440,y-300), extended_length, wall, inner_w)
+        join_h = nodes.new("GeometryNodeJoinGeometry")
+        join_h.label = label + " four walls"
+        join_h.location = (x+1450,y-200)
+        for suffix, size, py, pz, row in (("top",hsize,None,zo,y+100),("bottom",hsize,None,nz,y-100),("side A",vsize,yo,None,y-300),("side B",vsize,ny,None,y-500)):
+            c = nodes.new("GeometryNodeMeshCube")
+            c.label = label + " " + suffix
+            c.location = (x+660,row)
+            links.new(size,c.inputs["Size"])
+            pos = vector_node(nodes,links,label+" "+suffix+" position",(x+860,row),None,py,pz)
+            tr = nodes.new("GeometryNodeTransform")
+            tr.location = (x+1080,row)
+            links.new(c.outputs["Mesh"],tr.inputs["Geometry"])
+            links.new(pos,tr.inputs["Translation"])
+            links.new(tr.outputs["Geometry"],join_h.inputs["Geometry"])
+        return join_h.outputs["Geometry"]
+
+    def choose_profile(label, solid, hollow_geo, x, y):
+        sw = nodes.new("GeometryNodeSwitch")
+        sw.input_type = "GEOMETRY"
+        sw.label = label + " solid / hollow"
+        sw.location = (x,y)
+        def active(sockets, name):
+            found = [q for q in sockets if q.name == name and q.enabled]
+            if len(found) != 1: raise RuntimeError("Missing enabled switch socket: " + name)
+            return found[0]
+        a,b,c,o = active(sw.inputs,"Switch"),active(sw.inputs,"False"),active(sw.inputs,"True"),active(sw.outputs,"Output")
+        links.new(gi.outputs["Полая модель"],a)
+        links.new(solid,b)
+        links.new(hollow_geo,c)
+        return o
+
+    fixed_cube = nodes.new("GeometryNodeMeshCube")
+    fixed_cube = nodes.new("GeometryNodeMeshCube")
+    fixed_cube.label = "FIXED — source profile"
+    fixed_cube.location = (-450, 650)
+    links.new(profile_size, fixed_cube.inputs["Size"])
+    fixed_translation = vector_node(nodes, links, "Fixed stock centre; far end unchanged",
+                                     (-450, 450), center_distance)
+    fixed_transform = nodes.new("GeometryNodeTransform")
+    fixed_transform.label = "Fixed member — translation only"
+    fixed_transform.location = (-200, 650)
+    fixed_hollow = make_hollow("FIXED hollow stock", -300, 1800)
+    fixed_source = choose_profile("FIXED", fixed_cube.outputs["Mesh"], fixed_hollow, -100, 900)
+    links.new(fixed_source, fixed_transform.inputs["Geometry"])
+    links.new(fixed_translation, fixed_transform.inputs["Translation"])
+
+    moving_cube = nodes.new("GeometryNodeMeshCube")
+    moving_cube.label = "MOVING — source profile"
+    moving_cube.location = (-450, -100)
+    links.new(profile_size, moving_cube.inputs["Size"])
+    moving_translation = vector_node(nodes, links, "Moving centre from common origin",
+                                     (-450, -300), moving_x, None, moving_z)
+    moving_rotation = vector_node(nodes, links, "Rotation only around Y",
+                                   (-450, -500), None, negative_angle, None)
+    moving_transform = nodes.new("GeometryNodeTransform")
+    moving_transform.label = "Moving member — rotate then place at pivot"
+    moving_transform.location = (-200, -100)
+    moving_hollow = make_hollow("MOVING hollow stock", -300, -2200)
+    moving_source = choose_profile("MOVING", moving_cube.outputs["Mesh"], moving_hollow, -100, -100)
+    links.new(moving_source, moving_transform.inputs["Geometry"])
+    links.new(moving_rotation, moving_transform.inputs["Rotation"])
+    links.new(moving_translation, moving_transform.inputs["Translation"])
+
+    # The miter plane normal in X-Z is proportional to:
+    # n = (1 - cos(angle), 0, -sin(angle)).
+    # Its unit direction is (cos(phi), 0, -sin(phi)), phi = 90° - angle/2.
+    half_angle = math_node(nodes, links, "MULTIPLY", "Half joint angle",
+                           (-1000, -750), gi.outputs["Joint Angle (deg)"], 0.5)
+    phi_deg_node = nodes.new("ShaderNodeMath")
+    phi_deg_node.operation = "SUBTRACT"
+    phi_deg_node.label = "Miter normal angle (90° - angle/2)"
+    phi_deg_node.location = (-750, -750)
+    phi_deg_node.inputs[0].default_value = 90.0
+    links.new(half_angle, phi_deg_node.inputs[1])
+    phi_deg = phi_deg_node.outputs[0]
+    phi_rad = math_node(nodes, links, "MULTIPLY", "Miter normal radians",
+                        (-500, -750), phi_deg, math.pi / 180.0)
+    nx = math_node(nodes, links, "COSINE", "Miter normal X",
+                   (-250, -750), phi_rad, 1.0)
+    nz_sine = math_node(nodes, links, "SINE", "Miter normal Z magnitude",
+                        (-250, -950), phi_rad, 1.0)
+    nz = math_node(nodes, links, "MULTIPLY", "Miter normal Z",
+                   (0, -950), nz_sine, -1.0)
+
+    cutter_depth = math_node(nodes, links, "MULTIPLY", "Cutter depth",
+                             (-1000, -1100), extended_length, 2.0)
+    cutter_span = math_node(nodes, links, "MULTIPLY", "Cutter span",
+                            (-1000, -1300), extended_length, 4.0)
+    cutter_size = vector_node(nodes, links, "Half-space prism dimensions",
+                              (-500, -1150), cutter_depth, cutter_span, cutter_span)
+    half_cutter_depth = math_node(nodes, links, "MULTIPLY", "Half cutter depth",
+                                  (-750, -1500), cutter_depth, 0.5)
+    offset_x = math_node(nodes, links, "MULTIPLY", "Cutter offset X",
+                         (-250, -1250), half_cutter_depth, nx)
+    offset_z = math_node(nodes, links, "MULTIPLY", "Cutter offset Z",
+                         (-250, -1450), half_cutter_depth, nz)
+    fixed_offset_x = math_node(nodes, links, "MULTIPLY", "Fixed cutter X offset",
+                               (0, -1200), offset_x, -1.0)
+    fixed_offset_z = math_node(nodes, links, "MULTIPLY", "Fixed cutter Z offset",
+                               (0, -1400), offset_z, -1.0)
+
+    cutter_rotation = vector_node(nodes, links, "Cutter orientation around Y",
+                                  (250, -1050), None, phi_rad, None)
+    fixed_cutter_translation = vector_node(nodes, links, "Fixed cutter: negative normal half-space",
+                                            (250, -1250), fixed_offset_x, None, fixed_offset_z)
+    moving_cutter_translation = vector_node(nodes, links, "Moving cutter: positive normal half-space",
+                                             (250, -1450), offset_x, None, offset_z)
+
+    fixed_cutter = transformed_cube(nodes, links, "FIXED half-space cutter",
+                                    (500, -900), cutter_size,
+                                    cutter_rotation, fixed_cutter_translation)
+    moving_cutter = transformed_cube(nodes, links, "MOVING half-space cutter",
+                                     (500, -1350), cutter_size,
+                                     cutter_rotation, moving_cutter_translation)
+
+    fixed_trimmed = boolean_difference(nodes, links, "Trim fixed profile",
+                                       (1050, 550), fixed_transform.outputs["Geometry"],
+                                       fixed_cutter)
+    moving_trimmed = boolean_difference(nodes, links, "Trim moving profile",
+                                        (1050, -100), moving_transform.outputs["Geometry"],
+                                        moving_cutter)
+
+    join = nodes.new("GeometryNodeJoinGeometry")
+    join.label = "Only trimmed profiles — no cutters in output"
+    join.location = (1500, 200)
+    links.new(fixed_trimmed, join.inputs["Geometry"])
+    links.new(moving_trimmed, join.inputs["Geometry"])
+    links.new(join.outputs["Geometry"], go.inputs["Geometry"])
+    return group
+
+
+def main():
+    old = bpy.data.objects.get(OBJ)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+
+    node_group = build_group()
+    mesh = bpy.data.meshes.new(OBJ + "_Mesh")
+    obj = bpy.data.objects.new(OBJ, mesh)
+    bpy.context.collection.objects.link(obj)
+    modifier = obj.modifiers.new("Metalliano Geometry Nodes", "NODES")
+    modifier.node_group = node_group
+
+    for selected in list(bpy.context.selected_objects):
+        selected.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    print("Metalliano GN Lab 009D ready. Solid/hollow switch and wall thickness input enabled.")
+    print("Both source profiles are extended inward by width/(2*tan(angle/2)) plus 2 mm.")
+    print("The original far ends remain at their 009A positions.")
+    print("Two Boolean differences trim complementary miter faces.")
+    print("Cutter meshes are not connected to the output geometry.")
+    print("First test at 90 degrees; verify the joint and far-end bounds.")
+
+
+main()
