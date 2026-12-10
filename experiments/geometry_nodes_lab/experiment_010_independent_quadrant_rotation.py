@@ -1,7 +1,7 @@
-# Metalliano Geometry Nodes Lab — Experiment 010E
-# Stage E: dynamically extend horizontal cross-members as their Z tilt increases.
+# Metalliano Geometry Nodes Lab — Experiment 010F
+# Stage F: dynamically extend horizontal cross-members as their Z tilt increases.
 # Blender 3.6+. Run from Blender Text Editor.
-# Stage D: optional hollow four-wall profiles, extended inward and Boolean-trimmed.
+# Stage F: individually calculated lower cross-member reach to a shared intersection.
 # Standalone experiment: does not modify the production add-on.
 
 import bpy
@@ -126,16 +126,20 @@ def build_group():
                                 (-500, -850), half_profile_width, tan_half_angle)
     extension = math_node(nodes, links, "ADD", "Extension plus Boolean margin",
                           (-250, -850), extension_base, 0.002)
-    fixed_extra_m = math_node(nodes, links, "MULTIPLY", "Dynamic crossmember extension mm to metres",
+    fixed_extra_m = math_node(nodes, links, "MULTIPLY", "Dynamic crossmember reach mm to metres",
                               (-250, -1050), gi.outputs["Crossmember extra extension (mm)"], 0.001)
-    fixed_extension = math_node(nodes, links, "ADD", "Base miter allowance plus dynamic extension",
-                                (0, -1050), extension, fixed_extra_m)
-    extended_fixed_length = math_node(nodes, links, "ADD", "Extended horizontal stock length",
-                                      (0, -850), fixed_length, fixed_extension)
+    # Dynamic compensation changes the joint-facing endpoint, not the
+    # outer stock allowance. Keep the outside end fixed while moving the
+    # inside end toward or away from the calculated meeting point.
+    effective_fixed_reach = math_node(nodes, links, "ADD", "Horizontal reach plus dynamic compensation",
+                                      (0, -1050), fixed_length, fixed_extra_m)
+    fixed_extension = extension
+    extended_fixed_length = math_node(nodes, links, "ADD", "Horizontal stock length",
+                                      (0, -850), effective_fixed_reach, fixed_extension)
     extended_moving_length = math_node(nodes, links, "ADD", "Extended vertical stock length",
                                        (0, -1050), moving_length, extension)
-    fixed_center_distance = math_node(nodes, links, "SUBTRACT", "Horizontal centre minus extension",
-                                      (250, -850), fixed_length, fixed_extension)
+    fixed_center_distance = math_node(nodes, links, "SUBTRACT", "Horizontal centre from effective reach",
+                                      (250, -850), effective_fixed_reach, fixed_extension)
     fixed_center_distance = math_node(nodes, links, "MULTIPLY", "Horizontal stock centre distance",
                                       (500, -850), fixed_center_distance, 0.5)
     moving_center_distance = math_node(nodes, links, "SUBTRACT", "Vertical centre minus extension",
@@ -352,33 +356,60 @@ def build_group_010(base_group):
         zr=nodes.new("ShaderNodeMath"); zr.operation="MULTIPLY"; zr.label=label+" Z radians"; zr.location=(-650,y-300)
         links.new(gi.outputs[label+" — наклон Z (deg)"],zr.inputs[0]); zr.inputs[1].default_value=math.pi/180.0
 
-        # Dynamic horizontal stock compensation: d * (sec(abs(angle)) - 1).
-        abs_z=nodes.new("ShaderNodeMath"); abs_z.operation="ABSOLUTE"
-        abs_z.label=label+" absolute Z tilt"; abs_z.location=(-400,y-350)
-        links.new(gi.outputs[label+" — наклон Z (deg)"],abs_z.inputs[0])
-        abs_z_rad=nodes.new("ShaderNodeMath"); abs_z_rad.operation="MULTIPLY"
-        abs_z_rad.label=label+" absolute Z tilt radians"; abs_z_rad.location=(-200,y-350)
-        links.new(abs_z.outputs[0],abs_z_rad.inputs[0]); abs_z_rad.inputs[1].default_value=math.pi/180.0
-        cos_z=nodes.new("ShaderNodeMath"); cos_z.operation="COSINE"
-        cos_z.label=label+" cosine of Z tilt"; cos_z.location=(0,y-350)
-        links.new(abs_z_rad.outputs[0],cos_z.inputs[0])
-        sec_z=nodes.new("ShaderNodeMath"); sec_z.operation="DIVIDE"
-        sec_z.label=label+" secant of Z tilt"; sec_z.location=(200,y-350)
-        sec_z.inputs[0].default_value=1.0; links.new(cos_z.outputs[0],sec_z.inputs[1])
-        sec_minus_one=nodes.new("ShaderNodeMath"); sec_minus_one.operation="SUBTRACT"
-        sec_minus_one.label=label+" secant minus one"; sec_minus_one.location=(400,y-350)
-        links.new(sec_z.outputs[0],sec_minus_one.inputs[0]); sec_minus_one.inputs[1].default_value=1.0
-        span_sub=nodes.new("ShaderNodeMath"); span_sub.operation="SUBTRACT"
-        span_sub.label=label+" outside width minus profile width"; span_sub.location=(0,y-550)
-        links.new(gi.outputs["Sidewall Width (mm)"],span_sub.inputs[0])
-        links.new(gi.outputs["Profile Width (mm)"],span_sub.inputs[1])
-        half_span=nodes.new("ShaderNodeMath"); half_span.operation="MULTIPLY"
-        half_span.label=label+" pivot-to-centre distance mm"; half_span.location=(200,y-550)
-        links.new(span_sub.outputs[0],half_span.inputs[0]); half_span.inputs[1].default_value=0.5
-        dynamic_extension=nodes.new("ShaderNodeMath"); dynamic_extension.operation="MULTIPLY"
-        dynamic_extension.label=label+" dynamic crossmember extension mm"; dynamic_extension.location=(600,y-450)
-        links.new(half_span.outputs[0],dynamic_extension.inputs[0])
-        links.new(sec_minus_one.outputs[0],dynamic_extension.inputs[1])
+        # Calculate the two individual reaches to one common intersection.
+        # The lower pair uses same-sign input angles; Q2 is mirrored on X.
+        # For included angle alpha+beta:
+        # L_left  = 2*a*sin(beta)/sin(alpha+beta)
+        # L_right = 2*a*sin(alpha)/sin(alpha+beta)
+        # At zero tilt, use the original reach a. The profile half-width
+        # remains in the stock allowance, so compensation is target-a.
+        left_angle = nodes.new("ShaderNodeMath"); left_angle.operation="ABSOLUTE"
+        left_angle.label="Q1 absolute Z angle"; left_angle.location=(-400,y-350)
+        links.new(gi.outputs["Q1 bottom-left — наклон Z (deg)"],left_angle.inputs[0])
+        right_angle = nodes.new("ShaderNodeMath"); right_angle.operation="ABSOLUTE"
+        right_angle.label="Q2 absolute Z angle"; right_angle.location=(-400,y-500)
+        links.new(gi.outputs["Q2 bottom-right — наклон Z (deg)"],right_angle.inputs[0])
+        left_rad = nodes.new("ShaderNodeMath"); left_rad.operation="MULTIPLY"
+        left_rad.label="Q1 angle radians"; left_rad.location=(-200,y-350)
+        links.new(left_angle.outputs[0],left_rad.inputs[0]); left_rad.inputs[1].default_value=math.pi/180.0
+        right_rad = nodes.new("ShaderNodeMath"); right_rad.operation="MULTIPLY"
+        right_rad.label="Q2 angle radians"; right_rad.location=(-200,y-500)
+        links.new(right_angle.outputs[0],right_rad.inputs[0]); right_rad.inputs[1].default_value=math.pi/180.0
+        angle_sum = nodes.new("ShaderNodeMath"); angle_sum.operation="ADD"
+        angle_sum.label="Included angle alpha plus beta"; angle_sum.location=(0,y-400)
+        links.new(left_rad.outputs[0],angle_sum.inputs[0]); links.new(right_rad.outputs[0],angle_sum.inputs[1])
+        sin_sum = nodes.new("ShaderNodeMath"); sin_sum.operation="SINE"
+        sin_sum.label="Sine of included angle"; sin_sum.location=(200,y-400)
+        links.new(angle_sum.outputs[0],sin_sum.inputs[0])
+        sin_other = nodes.new("ShaderNodeMath"); sin_other.operation="SINE"
+        sin_other.label="Sine of opposite side angle"; sin_other.location=(0,y-600)
+        links.new((right_rad if i==0 else left_rad).outputs[0],sin_other.inputs[0])
+        twice_a = nodes.new("ShaderNodeMath"); twice_a.operation="MULTIPLY"
+        twice_a.label="Twice pivot-to-centre distance"; twice_a.location=(200,y-650)
+        links.new(half_span.outputs[0],twice_a.inputs[0]); twice_a.inputs[1].default_value=2.0
+        numerator = nodes.new("ShaderNodeMath"); numerator.operation="MULTIPLY"
+        numerator.label="Intersection reach numerator"; numerator.location=(400,y-600)
+        links.new(twice_a.outputs[0],numerator.inputs[0]); links.new(sin_other.outputs[0],numerator.inputs[1])
+        safe_denominator = nodes.new("ShaderNodeMath"); safe_denominator.operation="MAXIMUM"
+        safe_denominator.label="Avoid zero-angle division"; safe_denominator.location=(400,y-400)
+        links.new(sin_sum.outputs[0],safe_denominator.inputs[0]); safe_denominator.inputs[1].default_value=0.000001
+        calculated_reach = nodes.new("ShaderNodeMath"); calculated_reach.operation="DIVIDE"
+        calculated_reach.label="Individual reach to common intersection"; calculated_reach.location=(600,y-550)
+        links.new(numerator.outputs[0],calculated_reach.inputs[0]); links.new(safe_denominator.outputs[0],calculated_reach.inputs[1])
+        nonzero = nodes.new("ShaderNodeMath"); nonzero.operation="GREATER_THAN"
+        nonzero.label="Any lower tilt?"; nonzero.location=(400,y-800)
+        links.new(sin_sum.outputs[0],nonzero.inputs[0]); nonzero.inputs[1].default_value=0.000001
+        reach_switch = nodes.new("GeometryNodeSwitch"); reach_switch.input_type="FLOAT"
+        reach_switch.label=label+" use original reach at zero tilt"; reach_switch.location=(800,y-550)
+        links.new(nonzero.outputs[0],reach_switch.inputs["Switch"])
+        links.new(half_span.outputs[0],reach_switch.inputs["False"])
+        links.new(calculated_reach.outputs[0],reach_switch.inputs["True"])
+        dynamic_extension = nodes.new("ShaderNodeMath"); dynamic_extension.operation="SUBTRACT"
+        dynamic_extension.label=label+" individual reach compensation"; dynamic_extension.location=(1000,y-550)
+        links.new(reach_switch.outputs["Output"],dynamic_extension.inputs[0])
+        links.new(half_span.outputs[0],dynamic_extension.inputs[1])
+        # Preserve the half-profile overlap used by the original 009D joint:
+        # the calculated axis reach is measured from the corner pivot.
         links.new(dynamic_extension.outputs[0],inst.inputs["Crossmember extra extension (mm)"])
 
         e=nodes.new("ShaderNodeCombineXYZ"); e.label=label+" local tilt"; e.location=(-400,y-100)
@@ -484,7 +515,7 @@ def main():
     mod=obj.modifiers.new("Metalliano Quadrant Rotation 010E","NODES"); mod.node_group=node_group
     for selected in list(bpy.context.selected_objects): selected.select_set(False)
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    print("GN Lab 010E ready: horizontal cross-members receive dynamic length compensation from their absolute Z tilt; vertical members retain the 010D behaviour.")
-    print("Test the lower central joint first at zero tilt. The adaptive plane passes through the sidewall centre and accounts for the Q2 X mirror. This is an isolated first-pair test.")
+    print("GN Lab 010E ready: lower cross-members are individually extended or shortened to a shared intersection computed from both same-sign Z tilt angles; vertical members retain the 010D behaviour.")
+    print("Test the lower central joint first at zero tilt. The lower cross-member reaches are calculated independently from both same-sign angles. Test Q1=Q2=0, then 18/18, 30/30, 45/45, 60/60 and finally asymmetric 45/15. This remains an isolated lower-pair test.")
 
 main()
