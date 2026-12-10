@@ -30,26 +30,25 @@ At 0 degrees the two segments are collinear and overlap. This is expected for th
 Open `experiment_008_adjustable_hinge.py` in Blender 3.6 Text Editor and run it. The script creates `METALLIANO_GN_TEST_ADJUSTABLE_HINGE_008`.
 
 ## Runtime verification status
-**Partially verified in Blender 3.6.** The user ran the script without errors and confirmed the initial 90-degree arrangement.
+**Passed in Blender 3.6.** The user ran the script without errors and confirmed the initial 90-degree arrangement.
 
-The user then tested angles of 45, 30, and 15 degrees. At each tested angle:
+The user tested hinge angles of 15, 30, 45, and 60 degrees. At every tested angle:
 - the moving segment changed its inclination as expected;
 - the fixed segment remained in place;
 - the shared geometric reference point did not move.
 
-The user also changed the other exposed geometry parameters and confirmed that the geometry rebuilds correctly while retaining the fixed reference point.
+The 90-degree default arrangement was also confirmed. The user changed Segment Length, Profile Width, and Profile Depth and confirmed that both sections rebuild consistently while retaining the fixed reference point.
 
-The 60-degree angle has not yet been explicitly reported as tested. The experiment remains open until that check is completed and the tested angle range is recorded.
+This verifies the prototype's adjustable angular transform and exposed geometry parameters. It does not validate a manufacturable welded joint or its structural strength.
 
 ## Acceptance checks
 1. The script runs in Blender 3.6 without errors. **Passed.**
 2. At 90 degrees, the geometry matches the basic arrangement from Experiment 007. **Passed.**
-3. At 15, 30, and 45 degrees, the moving segment rotates to the corresponding angle. **Passed.**
-4. At 60 degrees, the moving segment rotates to the corresponding angle. **Not yet confirmed.**
-5. The moving segment rotates around the shared geometric reference point, not around its own centre. **Passed at the tested angles.**
-6. The common reference point remains fixed at every tested angle. **Passed at the tested angles.**
-7. Both segments retain a constant rectangular cross-section. **Confirmed by the user during parameter checks.**
-8. Segment Length, Profile Width, and Profile Depth continue to update both sections consistently. **Passed.**
+3. At 15, 30, 45, and 60 degrees, the moving segment rotates to the corresponding angle. **Passed.**
+4. The moving segment rotates around the shared geometric reference point, not around its own centre. **Passed at all tested angles.**
+5. The common reference point remains fixed at every tested angle. **Passed.**
+6. Both segments retain a constant rectangular cross-section. **Confirmed by the user during parameter checks.**
+7. Segment Length, Profile Width, and Profile Depth update both sections consistently. **Passed.**
 
 ## Deferred
 Negative angles, folding in the horizontal plan (rotation around Z), welded-joint mating geometry, weld preparation and access, distortion considerations, collision checks, structural analysis, hollow profile integration, BOM, drawings, and production add-on integration are outside this experiment.
