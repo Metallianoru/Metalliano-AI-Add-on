@@ -30,7 +30,7 @@ def vector_node(nodes, links, label, location, x=None, y=None, z=None):
     for socket, source in (("X", x), ("Y", y), ("Z", z)):
         if source is not None:
             links.new(source, node.inputs[socket])
-    return node
+    return node.outputs["Vector"]
 
 
 def transform_geometry(nodes, links, geometry, translation, rotation, label, location):
