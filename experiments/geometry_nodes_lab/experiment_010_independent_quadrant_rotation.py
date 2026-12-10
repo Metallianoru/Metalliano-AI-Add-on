@@ -1,4 +1,4 @@
-# Metalliano Geometry Nodes Lab — Experiment 010C
+# Metalliano Geometry Nodes Lab — Experiment 010D
 # Blender 3.6+. Run from Blender Text Editor.
 # Stage D: optional hollow four-wall profiles, extended inward and Boolean-trimmed.
 # Standalone experiment: does not modify the production add-on.
@@ -7,7 +7,7 @@ import bpy
 import math
 
 OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009D"
-GROUP = "Metalliano | Welded Miter Joint | GN Lab 010C Base"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 010D Base"
 
 
 def math_node(nodes, links, operation, label, location, input_a, value_b):
@@ -308,8 +308,8 @@ def build_group():
 
 
  
-OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010C"
-GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010C"
+OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010D"
+GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010D"
 
 def build_group_010(base_group):
     old=bpy.data.node_groups.get(GROUP_010)
@@ -377,7 +377,7 @@ def build_group_010(base_group):
         links.new(tilt_moving.outputs["Geometry"],place_moving.inputs["Geometry"]); place_moving.inputs["Scale"].default_value=(sx,1.0,sz)
         links.new(pos.outputs["Vector"],place_moving.inputs["Translation"])
 
-        # 010C: adapt the lower central miter plane to the average Z tilt
+        # 010D: adapt the lower central miter plane to the average Z tilt
         # of Q1 and Q2. The plane passes through the sidewall centre.
         # X tilt rolls the profile around its longitudinal axis and does
         # not change the centre-cut normal.
@@ -390,14 +390,14 @@ def build_group_010(base_group):
             cutter_transform.label=label+" adaptive centre half-space"
             cutter_transform.location=(850,y-350)
             links.new(cutter.outputs["Mesh"],cutter_transform.inputs["Geometry"])
-            # The two mirrored members share a bisector plane whose normal is
-            # rotated by the mean of their independent Z tilt controls.
-            z_sum=nodes.new("ShaderNodeMath"); z_sum.operation="ADD"
-            z_sum.label="Lower pair — sum of Z tilts"; z_sum.location=(650,y-650)
+            # The right member is mirrored on X, so its world-space tilt has the
+            # opposite sign. The shared bisector therefore uses (Q1 - Q2) / 2.
+            z_sum=nodes.new("ShaderNodeMath"); z_sum.operation="SUBTRACT"
+            z_sum.label="Lower pair — Q1 Z minus Q2 Z"; z_sum.location=(650,y-650)
             links.new(gi.outputs["Q1 bottom-left — наклон Z (deg)"],z_sum.inputs[0])
             links.new(gi.outputs["Q2 bottom-right — наклон Z (deg)"],z_sum.inputs[1])
             z_half=nodes.new("ShaderNodeMath"); z_half.operation="MULTIPLY"
-            z_half.label="Lower joint bisector angle"; z_half.location=(850,y-650)
+            z_half.label="Lower joint bisector angle — half difference"; z_half.location=(850,y-650)
             links.new(z_sum.outputs[0],z_half.inputs[0]); z_half.inputs[1].default_value=0.5
             z_rad=nodes.new("ShaderNodeMath"); z_rad.operation="MULTIPLY"
             z_rad.label="Bisector angle radians"; z_rad.location=(1050,y-650)
@@ -442,10 +442,10 @@ def main():
     node_group=build_group_010(base_group)
     mesh=bpy.data.meshes.new(OBJ_010+"_Mesh")
     obj=bpy.data.objects.new(OBJ_010,mesh); bpy.context.collection.objects.link(obj)
-    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010C","NODES"); mod.node_group=node_group
+    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010D","NODES"); mod.node_group=node_group
     for selected in list(bpy.context.selected_objects): selected.select_set(False)
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    print("GN Lab 010C ready: lower horizontal cross-members use an adaptive miter plane based on the average Q1/Q2 Z tilt; vertical posts remain untouched.")
-    print("Test the lower central joint first at zero tilt. The adaptive plane passes through the sidewall centre. This is an isolated first-pair test.")
+    print("GN Lab 010D ready: lower horizontal cross-members use an adaptive miter plane based on half the Q1-minus-Q2 Z tilt difference; vertical posts remain untouched.")
+    print("Test the lower central joint first at zero tilt. The adaptive plane passes through the sidewall centre and accounts for the Q2 X mirror. This is an isolated first-pair test.")
 
 main()
