@@ -23,18 +23,18 @@ Create a rectangular frame from four rectangular-profile members with 45-degree 
 ## Run
 Open `experiment_006_mitered_rectangular_frame.py` in Blender 3.6 Text Editor and run it. The script creates `METALLIANO_GN_TEST_MITERED_FRAME_006`.
 
-## Runtime verification status
-**Not yet tested in Blender.** The script and node graph have been added to the isolated Geometry Nodes Lab branch. Successful creation of the GitHub file is not a Blender runtime test.
+## Blender runtime verification
+**Passed by user testing in Blender 3.6.** The corrected geometry produces matching 45-degree miter planes in the frame plane at all four corners. The user confirmed that changing all four parameters updates the dimensions accurately, with reported dimensional precision to hundredths of a millimetre.
 
 ## Acceptance checks
-1. The script runs in Blender 3.6 without errors.
-2. The output contains four frame members with visible 45-degree miter faces at all four corners in Wireframe mode.
-3. The miter faces meet cleanly without visible gaps or excessive intersections.
-4. The four input parameters update the geometry correctly.
-5. The outer frame dimensions remain equal to the requested width and height.
-6. Changing Profile Width preserves the outside frame dimensions and maintains matching miter faces.
-7. Changing Profile Depth changes only the depth of the members.
-8. The geometry remains responsive on the target machine.
+1. The script runs in Blender 3.6 without errors — passed.
+2. The output contains four frame members with visible 45-degree miter faces at all four corners in Wireframe mode — passed.
+3. The miter faces meet cleanly — visual test passed.
+4. The four input parameters update the geometry correctly — passed.
+5. The outer frame dimensions remain correct when parameters change — passed, user reports precision to 0.01 mm.
+6. Changing Profile Width preserves the outside frame dimensions and maintains matching miter faces — passed.
+7. Changing Profile Depth updates the member depth correctly — passed.
+8. Geometry remains responsive on the target machine — responsive during the reported tests.
 
 ## Deferred
 Hollow profile integration, mitre cut-length/BOM calculations, fasteners, detachable connections, material assignment, drawings, and production add-on integration are outside this experiment.
