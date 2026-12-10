@@ -486,10 +486,9 @@ def build_group_010(base_group):
         links.new(tilt_moving.outputs["Geometry"],place_moving.inputs["Geometry"]); place_moving.inputs["Scale"].default_value=(sx,1.0,sz)
         links.new(pos.outputs["Vector"],place_moving.inputs["Translation"])
 
-        # 010G: adapt the lower central miter plane to the average Z tilt
-        # of Q1 and Q2. The plane passes through the calculated intersection of the two lower member axes.
-        # X tilt rolls the profile around its longitudinal axis and does
-        # not change the centre-cut normal.
+        # 010G: adapt the lower central miter plane to the two lower Z tilts.
+        # Its orientation is the shared bisector; its position is the actual
+        # intersection of the Q1 and Q2 member axes. X tilt does not change it.
         if i in (0, 1):
             cutter=nodes.new("GeometryNodeMeshCube")
             cutter.label=label+" adaptive lower-centre end cutter"
