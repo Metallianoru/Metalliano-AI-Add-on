@@ -82,6 +82,8 @@ def build_group():
     hollow_socket = group.inputs.new("NodeSocketBool", "Полая модель")
     hollow_socket.default_value = False
     group.outputs.new("NodeSocketGeometry", "Geometry")
+    group.outputs.new("NodeSocketGeometry", "Fixed member")
+    group.outputs.new("NodeSocketGeometry", "Moving member")
 
     nodes, links = group.nodes, group.links
     gi = nodes.new("NodeGroupInput")
@@ -300,12 +302,14 @@ def build_group():
     links.new(fixed_trimmed, join.inputs["Geometry"])
     links.new(moving_trimmed, join.inputs["Geometry"])
     links.new(join.outputs["Geometry"], go.inputs["Geometry"])
+    links.new(fixed_trimmed, go.inputs["Fixed member"])
+    links.new(moving_trimmed, go.inputs["Moving member"])
     return group
 
 
  
-OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010A"
-GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010A"
+OBJ_010 = "METALLIANO_GN_TEST_QUADRANT_ROTATION_010B"
+GROUP_010 = "Metalliano | Independent Quadrant Rotation | GN Lab 010B"
 
 def build_group_010(base_group):
     old=bpy.data.node_groups.get(GROUP_010)
@@ -340,8 +344,12 @@ def build_group_010(base_group):
         links.new(gi.outputs[label+" — наклон Z (deg)"],zr.inputs[0]); zr.inputs[1].default_value=math.pi/180.0
         e=nodes.new("ShaderNodeCombineXYZ"); e.label=label+" local tilt"; e.location=(-400,y-100)
         links.new(xr.outputs[0],e.inputs["X"]); links.new(zr.outputs[0],e.inputs["Z"])
-        tilt=nodes.new("GeometryNodeTransform"); tilt.label=label+" tilt around corner pivot"; tilt.location=(-150,y)
-        links.new(inst.outputs["Geometry"],tilt.inputs["Geometry"]); links.new(e.outputs["Vector"],tilt.inputs["Rotation"])
+        # Keep the horizontal and vertical members as separate geometry streams.
+        # The lower-centre Boolean must trim only the horizontal cross-member.
+        tilt_fixed=nodes.new("GeometryNodeTransform"); tilt_fixed.label=label+" horizontal member tilt"; tilt_fixed.location=(-150,y+100)
+        links.new(inst.outputs["Fixed member"],tilt_fixed.inputs["Geometry"]); links.new(e.outputs["Vector"],tilt_fixed.inputs["Rotation"])
+        tilt_moving=nodes.new("GeometryNodeTransform"); tilt_moving.label=label+" vertical member tilt"; tilt_moving.location=(-150,y-150)
+        links.new(inst.outputs["Moving member"],tilt_moving.inputs["Geometry"]); links.new(e.outputs["Vector"],tilt_moving.inputs["Rotation"])
         # The 009D corner geometry extends outward by half the profile width.
         # Move each pivot inward by that amount so Width/Height describe the
         # finished outside dimensions of the complete sidewall.
@@ -362,14 +370,15 @@ def build_group_010(base_group):
         links.new(hh.outputs[0],tz.inputs[0]); tz.inputs[1].default_value=tzs
         pos=nodes.new("ShaderNodeCombineXYZ"); pos.label=label+" corner pivot position"; pos.location=(100,y-550)
         links.new(tx.outputs[0],pos.inputs["X"]); links.new(tz.outputs[0],pos.inputs["Z"])
-        place=nodes.new("GeometryNodeTransform"); place.label=label+" mirror and place"; place.location=(350,y)
-        links.new(tilt.outputs["Geometry"],place.inputs["Geometry"]); place.inputs["Scale"].default_value=(sx,1.0,sz)
-        links.new(pos.outputs["Vector"],place.inputs["Translation"])
+        place_fixed=nodes.new("GeometryNodeTransform"); place_fixed.label=label+" horizontal member mirror and place"; place_fixed.location=(350,y+100)
+        links.new(tilt_fixed.outputs["Geometry"],place_fixed.inputs["Geometry"]); place_fixed.inputs["Scale"].default_value=(sx,1.0,sz)
+        links.new(pos.outputs["Vector"],place_fixed.inputs["Translation"])
+        place_moving=nodes.new("GeometryNodeTransform"); place_moving.label=label+" vertical member mirror and place"; place_moving.location=(350,y-150)
+        links.new(tilt_moving.outputs["Geometry"],place_moving.inputs["Geometry"]); place_moving.inputs["Scale"].default_value=(sx,1.0,sz)
+        links.new(pos.outputs["Vector"],place_moving.inputs["Translation"])
 
-        # 010A test: close only the lower central horizontal joint (Q1 + Q2).
-        # At zero tilt, both profiles are cut square at X=0 (90-degree end).
-        # Q1 is on the negative-X side: remove geometry in positive X.
-        # Q2 is on the positive-X side: remove geometry in negative X.
+        # 010B: trim only the horizontal member at the lower central joint.
+        # The vertical member remains untouched and is joined back afterward.
         if i in (0, 1):
             cutter=nodes.new("GeometryNodeMeshCube")
             cutter.label=label+" lower-centre end cutter"
@@ -386,11 +395,13 @@ def build_group_010(base_group):
             trim.location=(1150,y)
             try: trim.solver="EXACT"
             except Exception: pass
-            links.new(place.outputs["Geometry"],trim.inputs["Mesh 1"])
+            links.new(place_fixed.outputs["Geometry"],trim.inputs["Mesh 1"])
             links.new(cutter_transform.outputs["Geometry"],trim.inputs["Mesh 2"])
             links.new(trim.outputs["Mesh"],join.inputs["Geometry"])
+            links.new(place_moving.outputs["Geometry"],join.inputs["Geometry"])
         else:
-            links.new(place.outputs["Geometry"],join.inputs["Geometry"])
+            links.new(place_fixed.outputs["Geometry"],join.inputs["Geometry"])
+            links.new(place_moving.outputs["Geometry"],join.inputs["Geometry"])
     links.new(join.outputs["Geometry"],go.inputs["Geometry"])
     return group
 
@@ -401,10 +412,10 @@ def main():
     node_group=build_group_010(base_group)
     mesh=bpy.data.meshes.new(OBJ_010+"_Mesh")
     obj=bpy.data.objects.new(OBJ_010,mesh); bpy.context.collection.objects.link(obj)
-    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010A","NODES"); mod.node_group=node_group
+    mod=obj.modifiers.new("Metalliano Quadrant Rotation 010B","NODES"); mod.node_group=node_group
     for selected in list(bpy.context.selected_objects): selected.select_set(False)
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    print("GN Lab 010A ready: lower central horizontal pair is square-cut at X=0; other central joints remain unchanged.")
+    print("GN Lab 010B ready: only the lower horizontal cross-members are square-cut at X=0; vertical posts remain untouched.")
     print("Test the lower central joint first at zero tilt. This is an isolated first-pair test.")
 
 main()
