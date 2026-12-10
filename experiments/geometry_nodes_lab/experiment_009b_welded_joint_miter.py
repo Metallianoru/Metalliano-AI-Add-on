@@ -1,0 +1,226 @@
+# Metalliano Geometry Nodes Lab — Experiment 009B
+# Blender 3.6+. Run from Blender Text Editor.
+# Stage B: Boolean miter trimming added to the verified 009A placement baseline.
+# Standalone experiment: does not modify the production add-on.
+
+import bpy
+import math
+
+OBJ = "METALLIANO_GN_TEST_WELDED_MITER_009B"
+GROUP = "Metalliano | Welded Miter Joint | GN Lab 009B"
+
+
+def math_node(nodes, links, operation, label, location, input_a, value_b):
+    node = nodes.new("ShaderNodeMath")
+    node.operation = operation
+    node.label = label
+    node.location = location
+    links.new(input_a, node.inputs[0])
+    node.inputs[1].default_value = value_b
+    return node.outputs[0]
+
+
+def vector_node(nodes, links, label, location, x=None, y=None, z=None):
+    node = nodes.new("ShaderNodeCombineXYZ")
+    node.label = label
+    node.location = location
+    for socket, source in (("X", x), ("Y", y), ("Z", z)):
+        if source is not None:
+            links.new(source, node.inputs[socket])
+    return node.outputs["Vector"]
+
+
+def transformed_cube(nodes, links, label, location, size, rotation, translation):
+    cube = nodes.new("GeometryNodeMeshCube")
+    cube.label = label + " — cutter source"
+    cube.location = location
+    links.new(size, cube.inputs["Size"])
+    transform = nodes.new("GeometryNodeTransform")
+    transform.label = label + " — orient and place"
+    transform.location = (location[0] + 220, location[1])
+    links.new(cube.outputs["Mesh"], transform.inputs["Geometry"])
+    links.new(rotation, transform.inputs["Rotation"])
+    links.new(translation, transform.inputs["Translation"])
+    return transform.outputs["Geometry"]
+
+
+def boolean_difference(nodes, links, label, location, source, cutter):
+    node = nodes.new("GeometryNodeMeshBoolean")
+    node.label = label
+    node.location = location
+    node.operation = "DIFFERENCE"
+    try:
+        node.solver = "EXACT"
+    except Exception:
+        pass
+    links.new(source, node.inputs["Mesh 1"])
+    links.new(cutter, node.inputs["Mesh 2"])
+    return node.outputs["Mesh"]
+
+
+def build_group():
+    old = bpy.data.node_groups.get(GROUP)
+    if old:
+        bpy.data.node_groups.remove(old, do_unlink=True)
+
+    group = bpy.data.node_groups.new(GROUP, "GeometryNodeTree")
+    for name, default, minimum, maximum in (
+        ("Segment Length (mm)", 700.0, 100.0, 1400.0),
+        ("Profile Width (mm)", 80.0, 20.0, 200.0),
+        ("Profile Depth (mm)", 60.0, 20.0, 200.0),
+        ("Joint Angle (deg)", 90.0, 15.0, 165.0),
+    ):
+        socket = group.inputs.new("NodeSocketFloat", name)
+        socket.default_value = default
+        socket.min_value = minimum
+        socket.max_value = maximum
+    group.outputs.new("NodeSocketGeometry", "Geometry")
+
+    nodes, links = group.nodes, group.links
+    gi = nodes.new("NodeGroupInput")
+    gi.location = (-1500, 100)
+    go = nodes.new("NodeGroupOutput")
+    go.location = (1800, 100)
+
+    length = math_node(nodes, links, "MULTIPLY", "Length mm to metres",
+                       (-1250, 650), gi.outputs["Segment Length (mm)"], 0.001)
+    depth = math_node(nodes, links, "MULTIPLY", "Depth mm to metres",
+                      (-1250, 450), gi.outputs["Profile Depth (mm)"], 0.001)
+    width = math_node(nodes, links, "MULTIPLY", "Width mm to metres",
+                      (-1250, 250), gi.outputs["Profile Width (mm)"], 0.001)
+    half_length = math_node(nodes, links, "MULTIPLY", "Half length",
+                            (-1000, 650), length, 0.5)
+
+    angle = math_node(nodes, links, "MULTIPLY", "Degrees to radians",
+                      (-1250, -100), gi.outputs["Joint Angle (deg)"], math.pi / 180.0)
+    negative_angle = math_node(nodes, links, "MULTIPLY", "Moving member Y rotation",
+                               (-1000, -100), angle, -1.0)
+    cosine = math_node(nodes, links, "COSINE", "Moving centre X factor",
+                       (-1000, -300), angle, 1.0)
+    sine = math_node(nodes, links, "SINE", "Moving centre Z factor",
+                     (-1000, -500), angle, 1.0)
+    moving_x = math_node(nodes, links, "MULTIPLY", "Moving centre X",
+                         (-750, -300), half_length, cosine)
+    moving_z = math_node(nodes, links, "MULTIPLY", "Moving centre Z",
+                         (-750, -500), half_length, sine)
+
+    profile_size = vector_node(nodes, links, "Profile dimensions (X=length, Y=depth, Z=width)",
+                               (-750, 500), length, depth, width)
+
+    fixed_cube = nodes.new("GeometryNodeMeshCube")
+    fixed_cube.label = "FIXED — source profile"
+    fixed_cube.location = (-450, 650)
+    links.new(profile_size, fixed_cube.inputs["Size"])
+    fixed_translation = vector_node(nodes, links, "Fixed centre at half length",
+                                     (-450, 450), half_length)
+    fixed_transform = nodes.new("GeometryNodeTransform")
+    fixed_transform.label = "Fixed member — translation only"
+    fixed_transform.location = (-200, 650)
+    links.new(fixed_cube.outputs["Mesh"], fixed_transform.inputs["Geometry"])
+    links.new(fixed_translation, fixed_transform.inputs["Translation"])
+
+    moving_cube = nodes.new("GeometryNodeMeshCube")
+    moving_cube.label = "MOVING — source profile"
+    moving_cube.location = (-450, -100)
+    links.new(profile_size, moving_cube.inputs["Size"])
+    moving_translation = vector_node(nodes, links, "Moving centre from common origin",
+                                     (-450, -300), moving_x, None, moving_z)
+    moving_rotation = vector_node(nodes, links, "Rotation only around Y",
+                                   (-450, -500), None, negative_angle, None)
+    moving_transform = nodes.new("GeometryNodeTransform")
+    moving_transform.label = "Moving member — rotate then place at pivot"
+    moving_transform.location = (-200, -100)
+    links.new(moving_cube.outputs["Mesh"], moving_transform.inputs["Geometry"])
+    links.new(moving_rotation, moving_transform.inputs["Rotation"])
+    links.new(moving_translation, moving_transform.inputs["Translation"])
+
+    # The miter plane normal in X-Z is proportional to:
+    # n = (1 - cos(angle), 0, -sin(angle)).
+    # Its unit direction is (cos(phi), 0, -sin(phi)), phi = 90° - angle/2.
+    half_angle = math_node(nodes, links, "MULTIPLY", "Half joint angle",
+                           (-1000, -750), gi.outputs["Joint Angle (deg)"], 0.5)
+    phi_deg = math_node(nodes, links, "SUBTRACT", "Miter normal angle",
+                        (-750, -750), None, 0.0)
+    # Rewire the first input and set 90° - angle/2.
+    links.new(half_angle, phi_deg.inputs[1])
+    phi_deg.inputs[0].default_value = 90.0
+    phi_rad = math_node(nodes, links, "MULTIPLY", "Miter normal radians",
+                        (-500, -750), phi_deg, math.pi / 180.0)
+    nx = math_node(nodes, links, "COSINE", "Miter normal X",
+                   (-250, -750), phi_rad, 1.0)
+    nz_sine = math_node(nodes, links, "SINE", "Miter normal Z magnitude",
+                        (-250, -950), phi_rad, 1.0)
+    nz = math_node(nodes, links, "MULTIPLY", "Miter normal Z",
+                   (0, -950), nz_sine, -1.0)
+
+    cutter_depth = math_node(nodes, links, "MULTIPLY", "Cutter depth",
+                             (-1000, -1100), length, 2.0)
+    cutter_span = math_node(nodes, links, "MULTIPLY", "Cutter span",
+                            (-1000, -1300), length, 4.0)
+    cutter_size = vector_node(nodes, links, "Half-space prism dimensions",
+                              (-500, -1150), cutter_depth, cutter_span, cutter_span)
+    half_cutter_depth = math_node(nodes, links, "MULTIPLY", "Half cutter depth",
+                                  (-750, -1500), cutter_depth, 0.5)
+    offset_x = math_node(nodes, links, "MULTIPLY", "Cutter offset X",
+                         (-250, -1250), half_cutter_depth, nx)
+    offset_z = math_node(nodes, links, "MULTIPLY", "Cutter offset Z",
+                         (-250, -1450), half_cutter_depth, nz)
+    fixed_offset_x = math_node(nodes, links, "MULTIPLY", "Fixed cutter X offset",
+                               (0, -1200), offset_x, -1.0)
+    fixed_offset_z = math_node(nodes, links, "MULTIPLY", "Fixed cutter Z offset",
+                               (0, -1400), offset_z, -1.0)
+
+    cutter_rotation = vector_node(nodes, links, "Cutter orientation around Y",
+                                  (250, -1050), None, phi_rad, None)
+    fixed_cutter_translation = vector_node(nodes, links, "Fixed cutter: negative normal half-space",
+                                            (250, -1250), fixed_offset_x, None, fixed_offset_z)
+    moving_cutter_translation = vector_node(nodes, links, "Moving cutter: positive normal half-space",
+                                             (250, -1450), offset_x, None, offset_z)
+
+    fixed_cutter = transformed_cube(nodes, links, "FIXED half-space cutter",
+                                    (500, -900), cutter_size,
+                                    cutter_rotation, fixed_cutter_translation)
+    moving_cutter = transformed_cube(nodes, links, "MOVING half-space cutter",
+                                     (500, -1350), cutter_size,
+                                     cutter_rotation, moving_cutter_translation)
+
+    fixed_trimmed = boolean_difference(nodes, links, "Trim fixed profile",
+                                       (1050, 550), fixed_transform.outputs["Geometry"],
+                                       fixed_cutter)
+    moving_trimmed = boolean_difference(nodes, links, "Trim moving profile",
+                                        (1050, -100), moving_transform.outputs["Geometry"],
+                                        moving_cutter)
+
+    join = nodes.new("GeometryNodeJoinGeometry")
+    join.label = "Only trimmed profiles — no cutters in output"
+    join.location = (1500, 200)
+    links.new(fixed_trimmed, join.inputs["Geometry"])
+    links.new(moving_trimmed, join.inputs["Geometry"])
+    links.new(join.outputs["Geometry"], go.inputs["Geometry"])
+    return group
+
+
+def main():
+    old = bpy.data.objects.get(OBJ)
+    if old:
+        bpy.data.objects.remove(old, do_unlink=True)
+
+    node_group = build_group()
+    mesh = bpy.data.meshes.new(OBJ + "_Mesh")
+    obj = bpy.data.objects.new(OBJ, mesh)
+    bpy.context.collection.objects.link(obj)
+    modifier = obj.modifiers.new("Metalliano Geometry Nodes", "NODES")
+    modifier.node_group = node_group
+
+    for selected in list(bpy.context.selected_objects):
+        selected.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    print("Metalliano GN Lab 009B ready.")
+    print("Two Boolean differences trim complementary miter faces.")
+    print("Cutter meshes are not connected to the output geometry.")
+    print("First test at 90 degrees; verify bounds and both profile ends.")
+
+
+main()
