@@ -103,7 +103,7 @@ def build_group():
                       (-1250, 250), gi.outputs["Profile Width (mm)"], 0.001)
     wall = math_node(nodes, links, "MULTIPLY", "Wall thickness mm to metres",
                      (-1250, 50), gi.outputs["Wall Thickness (mm)"], 0.001)
-     angle = math_node(nodes, links, "MULTIPLY", "Degrees to radians",
+    angle = math_node(nodes, links, "MULTIPLY", "Degrees to radians",
                       (-1250, -100), gi.outputs["Joint Angle (deg)"], math.pi / 180.0)
 
     # Extend stock backward along each member axis. The miter plane's
